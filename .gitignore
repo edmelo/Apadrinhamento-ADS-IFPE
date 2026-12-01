@@ -7,3 +7,4 @@ backend/target/
 !/docs/
 /docs/*
 !/docs/guia-estudos-implementacao-equipe.md
+node_modules/
