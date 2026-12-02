@@ -8,28 +8,28 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="integration.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="integration.css?v=2" />
 </head>
 <body>
   <section class="auth-screen" id="auth-screen" aria-label="Acesso ao sistema">
-    <div class="auth-brand"><span class="logo-mark">a</span><h1>apadrinha<span>ADS</span></h1><p>Conexões que tornam a jornada em ADS mais leve.</p></div>
+    <div class="auth-brand"><span class="logo-mark">a</span><h1>apadrinha<span>ADS</span></h1><p>Veteranos de ADS acompanhando quem está começando.</p></div>
     <div class="auth-card">
       <div class="auth-tabs"><button class="active" data-auth-tab="login">Entrar</button><button data-auth-tab="register">Criar conta</button></div>
       <form id="login-form" class="auth-form">
-        <div><p class="eyebrow">BEM-VINDO DE VOLTA</p><h2>Acesse sua conta</h2></div>
+        <div><h2>Entrar</h2></div>
         <label>E-mail institucional<input type="email" name="email" value="ana@ifpe.edu.br" required /></label>
         <label>Senha<input type="password" name="password" value="senha123" required minlength="6" /></label>
         <p class="form-error" id="login-error"></p><button class="primary" type="submit">Entrar</button>
-        <div class="demo-access"><strong>Acessos de demonstração</strong><button type="button" data-demo="ana@ifpe.edu.br|senha123">Afilhada</button><button type="button" data-demo="joao@ifpe.edu.br|senha123">Padrinho</button><button type="button" data-demo="admin@ifpe.edu.br|admin123">Admin</button></div>
+        <div class="demo-access"><strong>Contas de demonstração</strong><button type="button" data-demo="ana@ifpe.edu.br|senha123">Afilhada (com padrinho)</button><button type="button" data-demo="beatriz@discente.ifpe.edu.br|senha123">Afilhada (pedido pendente)</button><button type="button" data-demo="joao@ifpe.edu.br|senha123">Padrinho</button><button type="button" data-demo="admin@ifpe.edu.br|admin123">Administração</button></div>
       </form>
       <form id="register-form" class="auth-form hidden" novalidate>
-        <div><p class="eyebrow">PRIMEIRO ACESSO</p><h2>Crie sua conta</h2></div>
+        <div><h2>Criar conta</h2></div>
         <label>Nome completo<input name="name" autocomplete="name" required minlength="3" /><small class="field-error" data-error-for="name"></small></label>
         <label>E-mail institucional<input type="email" name="email" autocomplete="email" placeholder="nome@discente.ifpe.edu.br" required /><small class="field-hint">Use um endereço terminado em ifpe.edu.br.</small><small class="field-error" data-error-for="email"></small></label>
         <div class="field-pair"><label>Senha<input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="64" /><small class="field-error" data-error-for="password"></small></label><label>Confirmar senha<input type="password" name="confirmPassword" autocomplete="new-password" required /><small class="field-error" data-error-for="confirmPassword"></small></label></div>
         <small class="field-hint">Mínimo de 8 caracteres, com letras e números e sem espaços.</small>
-        <label>Quero participar como<select name="role"><option value="AFILHADO">Afilhado</option><option value="PADRINHO">Padrinho</option></select></label>
+        <label>Eu sou<select name="role"><option value="AFILHADO">Ingressante — quero um padrinho (afilhado)</option><option value="PADRINHO">Veterano — quero acompanhar ingressantes (padrinho)</option></select></label>
         <p class="form-error" id="register-error"></p><button class="primary" type="submit">Criar conta</button>
       </form>
     </div>
@@ -39,25 +39,25 @@
       <a class="logo" href="#inicio" data-view="inicio"><span class="logo-mark">a</span><span>apadrinha<span>ADS</span></span></a>
       <p class="section-label">MENU</p>
       <nav>
-        <button class="nav-item active" data-view="inicio"><i data-icon="home"></i>Início</button>
-        <button class="nav-item" data-roles="AFILHADO" data-view="encontrar" hidden><i data-icon="users"></i>Encontrar padrinho</button>
-        <button class="nav-item" data-roles="PADRINHO" data-view="solicitacoes" hidden><i data-icon="heart"></i>Convites e Vínculos</button>
-        <button class="nav-item" data-view="agenda"><i data-icon="calendar"></i>Agenda</button>
-        <button class="nav-item" data-roles="AFILHADO,PADRINHO" data-view="chat" hidden><i data-icon="send"></i>Chat</button>
+        <button class="nav-item active" data-roles="AFILHADO,PADRINHO" data-view="inicio"><i data-icon="home"></i>Início</button>
+        <button class="nav-item" data-roles="AFILHADO" data-view="padrinhos" hidden><i data-icon="users"></i>Meu padrinho</button>
+        <button class="nav-item" data-roles="PADRINHO" data-view="afilhados" hidden><i data-icon="users"></i>Afilhados<b class="nav-badge" id="nav-badge-afilhados" hidden></b></button>
+        <button class="nav-item" data-roles="AFILHADO,PADRINHO" data-view="agenda"><i data-icon="calendar"></i>Agenda<b class="nav-badge" id="nav-badge-agenda" hidden></b></button>
+        <button class="nav-item" data-roles="AFILHADO,PADRINHO" data-view="mensagens" hidden><i data-icon="send"></i>Mensagens</button>
         <button class="nav-item" data-view="forum"><i data-icon="message"></i>Fórum</button>
-        <button class="nav-item" data-view="mural"><i data-icon="bookmark"></i>FAQ &amp; Dúvidas</button>
+        <button class="nav-item" data-view="faq"><i data-icon="bookmark"></i>Perguntas frequentes</button>
       </nav>
       <div class="sidebar-bottom">
         <button class="nav-item" data-roles="ADMIN" data-view="admin" hidden><i data-icon="chart"></i>Administração</button>
         <button class="nav-item logout-button" data-logout><i data-icon="x"></i>Sair</button>
-        <button class="profile-card" data-view="perfil"><span class="avatar avatar-green" id="sidebar-avatar">AS</span><span><strong>Ana Souza</strong><small>Afilhada · 1º período</small></span><i data-icon="more"></i></button>
+        <button class="profile-card" data-view="perfil"><span class="avatar avatar-green" id="sidebar-avatar">?</span><span><strong></strong><small></small></span><i data-icon="more"></i></button>
       </div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
         <button class="mobile-menu" aria-label="Abrir menu"><i data-icon="menu"></i></button>
-        <div class="breadcrumb">Bem-vinda de volta, <strong>Ana!</strong></div>
+        <div class="breadcrumb"></div>
         <div class="top-actions">
           <div class="notifications" id="notifications">
             <button class="icon-button" id="notifications-button" aria-label="Notificações" aria-haspopup="true" aria-expanded="false" aria-controls="notifications-panel"><i data-icon="bell"></i><b hidden></b></button>
@@ -65,59 +65,26 @@
               <header>
                 <strong>Notificações</strong>
                 <div class="notif-header-actions">
-                  <button class="text-button" data-notifications-read>Marcar lidas</button>
+                  <button class="text-button" data-notifications-read>Marcar todas como lidas</button>
                   <button class="text-button" data-notifications-archive-all>Arquivar todas</button>
                 </div>
               </header>
               <div id="notifications-list"></div>
             </section>
           </div>
-          <button class="help-button" id="help-button" aria-label="Central de ajuda" title="Central de ajuda">?</button>
+          <button class="help-button" data-view="faq" aria-label="Perguntas frequentes" title="Perguntas frequentes">?</button>
         </div>
       </header>
 
-      <section class="view active" id="inicio">
+      <!-- INÍCIO ======================================================= -->
+      <section class="view active" id="inicio" data-roles="AFILHADO,PADRINHO">
         <div class="page-heading">
-          <div><p class="eyebrow">SEU ESPAÇO</p><h1>Uma jornada melhor começa com uma boa companhia.</h1><p class="subtitle">Veja o que está acontecendo na sua semana.</p></div>
-          <div class="heading-actions">
-            <button class="primary" data-roles="PADRINHO" data-open-modal="encontro" hidden><i data-icon="plus"></i>Agendar encontro</button>
-            <button class="primary" data-roles="AFILHADO" data-open-modal="encontro" hidden><i data-icon="calendar"></i>Solicitar encontro</button>
-          </div>
+          <div><h1>Início</h1><p class="subtitle">Resumo do seu apadrinhamento e do que precisa da sua atenção.</p></div>
         </div>
-        <div class="welcome-banner" id="profile-banner" hidden><div><span class="wave">👋</span><div><h2>Você tem uma nova conquista!</h2><p>Complete seu perfil com seus dias e horários específicos para facilitar a conexão com seu padrinho.</p></div></div><button class="white-button" data-view="perfil">Completar perfil <i data-icon="arrow"></i></button></div>
+        <div class="welcome-banner" id="profile-banner" hidden><div><span class="wave">👋</span><div><h2>Complete seu perfil</h2><p id="profile-banner-text">Informe período, interesses e disponibilidade para que os padrinhos conheçam você.</p></div></div><button class="white-button" data-view="perfil">Completar perfil <i data-icon="arrow"></i></button></div>
         <div class="dashboard-grid">
-          <article class="card mentor-summary" data-roles="AFILHADO">
-            <div class="card-heading">
-              <div><p class="eyebrow">SEU PADRINHO</p><h2>João Mendes</h2><p>5º período · Desenvolvimento de Sistemas</p></div>
-              <span class="status"><b></b>Disponível</span>
-            </div>
-            <div class="mentor-availability-box" id="home-mentor-availability"></div>
-            <div class="mentor-footer">
-              <div class="avatar avatar-purple large" id="home-mentor-avatar">JM</div>
-              <span id="home-mentor-bio">“Pode me chamar sempre que precisar!”</span>
-              <div class="mentor-footer-actions">
-                <button class="text-button" data-open-modal="encontro" id="home-request-meeting-btn">Solicitar encontro</button>
-                <button class="text-button" data-open-modal="avaliacao">Avaliar</button>
-                <button class="round-button" id="home-chat-button" data-open-chat="" title="Enviar mensagem"><i data-icon="send"></i></button>
-              </div>
-            </div>
-          </article>
-          <article class="card mentor-summary" id="home-padrinho-contacts" data-roles="PADRINHO" hidden>
-            <div class="card-heading">
-              <div><p class="eyebrow">SEUS CONTATOS E AFILHADOS</p><h2 id="home-padrinho-title">Acompanhamentos ativos</h2><p id="home-padrinho-subtitle">Converse com seus afilhados e gerencie sua disponibilidade.</p></div>
-              <span class="status"><b></b>Disponível</span>
-            </div>
-            <div class="mentor-availability-box" id="home-padrinho-availability"></div>
-            <div class="mentor-footer">
-              <div class="avatar avatar-green large" id="home-padrinho-avatar">JM</div>
-              <span id="home-padrinho-contacts-summary">Acesse o Chat para ver todos os seus contatos no sistema.</span>
-              <div class="mentor-footer-actions">
-                <button class="text-button" data-view="agenda">Minha agenda</button>
-                <button class="primary" data-view="chat"><i data-icon="send"></i>Abrir Chat</button>
-              </div>
-            </div>
-          </article>
-          <article class="card meeting-card" id="next-meeting"><p class="eyebrow">PRÓXIMO ENCONTRO</p><div><h2>Carregando…</h2></div></article>
+          <article class="card mentor-summary" id="home-mentorship-card"></article>
+          <article class="card meeting-card" id="next-meeting"></article>
           <article class="card checklist" id="onboarding-checklist" data-roles="AFILHADO">
             <div class="card-heading">
               <div><p class="eyebrow">PRIMEIROS PASSOS</p><h2>Seu progresso</h2></div>
@@ -125,128 +92,75 @@
             </div>
             <div class="progress"><span id="checklist-progress-bar"></span></div>
             <div id="checklist-items" class="checklist-items"></div>
-            <div id="checklist-footer" class="checklist-footer"></div>
           </article>
+          <article class="card" id="home-pending-card" data-roles="PADRINHO" hidden></article>
         </div>
         <div class="content-columns">
-          <section class="card activity"><div class="card-heading"><div><p class="eyebrow">ATUALIZAÇÕES</p><h2>Atividade recente</h2></div><button class="text-button" data-view="forum">Ver tudo <i data-icon="arrow"></i></button></div><div id="activity-list"></div></section>
-          <section class="card quick-help"><p class="eyebrow">PRECISA DE UMA MÃO?</p><h2>Dúvidas frequentes (FAQ) e Fórum</h2><p>Explore o FAQ categorizado ou converse com quem já passou pelo começo do curso no fórum.</p><div class="quick-help-actions"><button class="outline" data-view="mural">Ver FAQ <i data-icon="arrow"></i></button><button class="outline" data-view="forum">Ir para o fórum <i data-icon="arrow"></i></button></div><div class="scribble">✦</div></section>
+          <section class="card activity"><div class="card-heading"><div><p class="eyebrow">FÓRUM</p><h2>Perguntas recentes</h2></div><button class="text-button" data-view="forum">Ver fórum <i data-icon="arrow"></i></button></div><div id="activity-list"></div></section>
+          <section class="card quick-help"><p class="eyebrow">AJUDA</p><h2>Tem uma dúvida?</h2><p>Veja primeiro as perguntas frequentes. Se não encontrar a resposta, pergunte no fórum.</p><div class="quick-help-actions"><button class="outline" data-view="faq">Perguntas frequentes <i data-icon="arrow"></i></button><button class="outline" data-view="forum">Fórum <i data-icon="arrow"></i></button></div></section>
         </div>
       </section>
 
-      <section class="view" id="encontrar" data-roles="AFILHADO" hidden>
+      <!-- MEU PADRINHO (afilhado) ======================================= -->
+      <section class="view" id="padrinhos" data-roles="AFILHADO" hidden>
         <div class="page-heading">
-          <div><p class="eyebrow">CONEXÕES</p><h1>Encontre o padrinho ideal para você.</h1><p class="subtitle">Filtre por assunto, período acadêmico, dia da semana e horário disponível.</p></div>
+          <div><h1>Meu padrinho</h1><p class="subtitle">Escolha um padrinho e envie um pedido de apadrinhamento. Você pode ter um pedido ou um padrinho por vez.</p></div>
         </div>
+        <section id="my-mentorship-panel"></section>
+        <h2 class="section-title" id="mentor-list-title">Padrinhos disponíveis</h2>
         <div class="card mentor-filters-panel">
           <div class="mentor-filters-grid">
             <label class="filter-field">
-              <span>Assunto ou interesse</span>
-              <div class="search-input-wrap">
-                <i data-icon="search"></i>
-                <input type="search" id="mentor-filter-subject" placeholder="Ex.: Lógica, Java, Python, Carreira..." />
-              </div>
+              <span>Interesse</span>
+              <div class="search-input-wrap"><i data-icon="search"></i><input type="search" id="mentor-filter-subject" placeholder="Ex.: Java, Lógica, Carreira" /></div>
             </label>
             <label class="filter-field">
-              <span>Período</span>
-              <select id="mentor-filter-period">
-                <option value="">Todos os períodos</option>
-                <option value="2º período">2º período</option>
-                <option value="3º período">3º período</option>
-                <option value="4º período">4º período</option>
-                <option value="5º período">5º período</option>
-                <option value="6º período">6º período</option>
-              </select>
-            </label>
-            <label class="filter-field">
-              <span>Dia disponível</span>
+              <span>Dia da semana</span>
               <select id="mentor-filter-day">
-                <option value="">Todos os dias</option>
-                <option value="Segunda-feira">Segunda-feira</option>
-                <option value="Terça-feira">Terça-feira</option>
-                <option value="Quarta-feira">Quarta-feira</option>
-                <option value="Quinta-feira">Quinta-feira</option>
-                <option value="Sexta-feira">Sexta-feira</option>
-                <option value="Sábado">Sábado</option>
+                <option value="">Qualquer dia</option>
+                <option>Segunda-feira</option><option>Terça-feira</option><option>Quarta-feira</option><option>Quinta-feira</option><option>Sexta-feira</option><option>Sábado</option>
               </select>
             </label>
             <label class="filter-field">
-              <span>Horário disponível</span>
+              <span>Turno</span>
               <select id="mentor-filter-time">
-                <option value="">Todos os horários</option>
-                <option value="manha">Manhã (08:00 às 12:00)</option>
-                <option value="tarde">Tarde (12:00 às 18:00)</option>
-                <option value="noite">Noite (18:00 às 22:00)</option>
-                <option value="09:00">09:00</option>
-                <option value="10:00">10:00</option>
-                <option value="14:00">14:00</option>
-                <option value="15:00">15:00</option>
-                <option value="16:00">16:00</option>
-                <option value="18:30">18:30</option>
+                <option value="">Qualquer turno</option>
+                <option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option>
               </select>
             </label>
-          </div>
-          <div class="filter-bar">
-            <button type="button" class="filter active" data-mentor-quick="">Todos</button>
-            <button type="button" class="filter" data-mentor-quick="Lógica">Lógica e programação</button>
-            <button type="button" class="filter" data-mentor-quick="Java">Java e Projetos</button>
-            <button type="button" class="filter" data-mentor-quick="Python">Python e Dados</button>
-            <button type="button" class="filter" data-mentor-quick="Carreira">Carreira e Estágio</button>
-            <button type="button" class="filter" data-mentor-quick="Rotina">Rotina acadêmica</button>
-            <button type="button" class="text-button clear-mentor-filters" id="clear-mentor-filters">Limpar filtros</button>
+            <label class="filter-field filter-check">
+              <span>Vagas</span>
+              <span class="check-inline"><input type="checkbox" id="mentor-filter-vacancy" checked /> Somente com vagas</span>
+            </label>
           </div>
         </div>
         <div class="mentor-grid" id="mentor-grid"></div>
       </section>
 
-      <section class="view" id="solicitacoes" data-roles="PADRINHO" hidden>
+      <!-- AFILHADOS (padrinho) ========================================= -->
+      <section class="view" id="afilhados" data-roles="PADRINHO" hidden>
         <div class="page-heading">
-          <div><p class="eyebrow">APADRINHAMENTO</p><h1>Convites, solicitações e acompanhamentos.</h1><p class="subtitle">Avalie novos pedidos, agende encontros e troque mensagens com seus afilhados após confirmação.</p></div>
-          <button class="outline" data-view="agenda"><i data-icon="calendar"></i>Gerenciar minha agenda</button>
+          <div><h1>Afilhados</h1><p class="subtitle">Responda aos pedidos de apadrinhamento e acompanhe seus afilhados.</p></div>
         </div>
-        <div class="request-list" id="request-list"></div>
+        <h2 class="section-title">Pedidos aguardando sua resposta</h2>
+        <div class="request-list" id="pending-requests"></div>
+        <h2 class="section-title" id="active-godchildren-title">Afilhados ativos</h2>
+        <div class="request-list" id="active-godchildren"></div>
+        <details class="history-box">
+          <summary>Histórico (pedidos recusados, cancelados e apadrinhamentos encerrados)</summary>
+          <div class="request-list" id="mentorship-history"></div>
+        </details>
       </section>
 
-      <section class="view" id="agenda">
+      <!-- AGENDA ======================================================= -->
+      <section class="view" id="agenda" data-roles="AFILHADO,PADRINHO">
         <div class="page-heading">
-          <div><p class="eyebrow">AGENDA E AGENDAMENTOS</p><h1>Organize seus encontros e horários.</h1><p class="subtitle">Acompanhe convites, confirme presenças, evite conflitos de horário e converse após confirmar.</p></div>
+          <div><h1>Agenda</h1><p class="subtitle">Encontros com seu padrinho ou afilhados. Um encontro só é confirmado depois que a outra pessoa aceita a proposta.</p></div>
           <div class="heading-actions">
-            <button class="outline" data-export-ics><i data-icon="calendar"></i>Exportar agenda (.ics)</button>
-            <button class="primary" data-roles="PADRINHO" data-open-modal="encontro" hidden><i data-icon="plus"></i>Novo encontro</button>
-            <button class="primary" data-roles="AFILHADO" data-open-modal="encontro" hidden><i data-icon="plus"></i>Solicitar encontro</button>
+            <button class="outline" data-export-ics><i data-icon="calendar"></i>Exportar (.ics)</button>
+            <button class="primary" data-open-modal="encontro"><i data-icon="plus"></i>Propor encontro</button>
           </div>
         </div>
-
-        <section class="card mentor-availability-manager" id="mentor-agenda-manager" data-roles="PADRINHO" hidden>
-          <div class="card-heading">
-            <div>
-              <p class="eyebrow">GESTÃO DE AGENDA DO PADRINHO</p>
-              <h2>Seus dias e horários disponíveis para apadrinhamento</h2>
-              <p>Cadastre os dias da semana e horários específicos em que você pode atender seus afilhados.</p>
-            </div>
-          </div>
-          <div class="availability-slots-list" id="agenda-slots-list"></div>
-          <div class="availability-builder" id="agenda-slot-builder">
-            <label>Dia da semana
-              <select id="agenda-slot-day">
-                <option value="Segunda-feira">Segunda-feira</option>
-                <option value="Terça-feira">Terça-feira</option>
-                <option value="Quarta-feira">Quarta-feira</option>
-                <option value="Quinta-feira">Quinta-feira</option>
-                <option value="Sexta-feira">Sexta-feira</option>
-                <option value="Sábado">Sábado</option>
-              </select>
-            </label>
-            <label>Início
-              <input type="time" id="agenda-slot-start" value="14:00" />
-            </label>
-            <label>Término
-              <input type="time" id="agenda-slot-end" value="16:00" />
-            </label>
-            <button type="button" class="primary" id="agenda-add-slot-btn"><i data-icon="plus"></i>Adicionar disponibilidade</button>
-          </div>
-        </section>
-
         <div class="agenda-layout">
           <section class="card calendar">
             <div class="calendar-head"><button class="icon-button" data-calendar="-1" aria-label="Mês anterior">‹</button><div class="calendar-title"><h2 id="calendar-title"></h2><button class="text-button" data-calendar="0">Hoje</button></div><button class="icon-button" data-calendar="1" aria-label="Próximo mês">›</button></div>
@@ -258,130 +172,97 @@
         </div>
       </section>
 
-      <section class="view" id="chat" data-roles="AFILHADO,PADRINHO" hidden>
+      <!-- MENSAGENS ==================================================== -->
+      <section class="view" id="mensagens" data-roles="AFILHADO,PADRINHO" hidden>
         <div class="page-heading">
-          <div><p class="eyebrow">CONVERSAS E CONTATOS</p><h1>Chat com seus contatos.</h1><p class="subtitle">Selecione um contato da sua lista no sistema para acompanhar encontros e trocar mensagens.</p></div>
-          <div class="heading-actions">
-            <button class="outline" data-view="agenda"><i data-icon="calendar"></i>Ir para a Agenda</button>
-            <button class="primary" data-roles="AFILHADO" data-view="encontrar" hidden><i data-icon="users"></i>Encontrar padrinho</button>
-            <button class="primary" data-roles="PADRINHO" data-view="solicitacoes" hidden><i data-icon="heart"></i>Convites e Vínculos</button>
-          </div>
+          <div><h1>Mensagens</h1><p class="subtitle">Converse com seu padrinho ou afilhados. As mensagens ficam disponíveis enquanto o apadrinhamento estiver ativo.</p></div>
         </div>
         <div class="chat-workspace">
-          <aside class="card chat-contacts-panel" aria-label="Lista de contatos">
-            <div class="chat-contacts-head">
-              <div>
-                <p class="eyebrow" style="margin-bottom:4px">CONTATOS NO SISTEMA</p>
-                <h2>Conversas <span class="chat-count-pill" id="chat-contacts-count">0</span></h2>
-              </div>
-            </div>
-            <div class="search-input-wrap chat-contact-search-wrap">
-              <i data-icon="search"></i>
-              <input type="search" id="chat-contact-search" placeholder="Buscar contato por nome, período ou interesse..." aria-label="Buscar contato" />
-            </div>
+          <aside class="card chat-contacts-panel" aria-label="Conversas">
+            <div class="chat-contacts-head"><h2>Conversas</h2></div>
             <div class="chat-contacts-list" id="chat-contacts-list"></div>
           </aside>
-          <section class="card chat-thread-panel" id="chat-thread-panel" aria-label="Conversa ativa"></section>
+          <section class="card chat-thread-panel" id="chat-thread-panel" aria-label="Conversa selecionada"></section>
         </div>
       </section>
 
+      <!-- FÓRUM ======================================================== -->
       <section class="view" id="forum">
         <div class="page-heading">
-          <div><p class="eyebrow">FÓRUM COLABORATIVO</p><h1>Dúvidas compartilhadas, caminhos mais claros.</h1><p class="subtitle">Pergunte, responda, apoie colegas e construa conhecimento coletivo em ADS.</p></div>
+          <div><h1>Fórum</h1><p class="subtitle">Perguntas e respostas da comunidade de ADS. Vote nas respostas úteis; quem perguntou pode aceitar a que resolveu.</p></div>
           <button class="primary" data-open-modal="pergunta"><i data-icon="plus"></i>Fazer pergunta</button>
-        </div>
-        <div class="forum-stats-banner" id="forum-stats-banner"></div>
-        <div class="forum-categories-bar" id="forum-categories-bar">
-          <button type="button" class="forum-cat-chip active" data-forum-category="">🌐 Todas as categorias</button>
-          <button type="button" class="forum-cat-chip" data-forum-category="Lógica de programação">💻 Lógica de programação</button>
-          <button type="button" class="forum-cat-chip" data-forum-category="Rotina acadêmica">📅 Rotina acadêmica</button>
-          <button type="button" class="forum-cat-chip" data-forum-category="Professores e disciplinas">🎓 Professores e disciplinas</button>
-          <button type="button" class="forum-cat-chip" data-forum-category="Provas e avaliações">📝 Provas e avaliações</button>
-          <button type="button" class="forum-cat-chip" data-forum-category="Estágio">🚀 Estágio</button>
-          <button type="button" class="forum-cat-chip" data-forum-category="Carreira">💼 Carreira</button>
-          <button type="button" class="forum-cat-chip" data-forum-category="Vida no campus">🏫 Vida no campus</button>
-          <button type="button" class="forum-cat-chip" data-forum-category="Organização">🗂️ Organização</button>
         </div>
         <div class="forum-layout">
           <div>
             <div class="forum-toolbar">
-              <div class="search"><i data-icon="search"></i><input type="search" id="forum-search" placeholder="Buscar dúvidas, assuntos, categorias ou autores..." aria-label="Buscar no fórum" /></div>
-              <div class="forum-status-tabs">
-                <button type="button" class="forum-tab active" data-forum-tab="all">Todas</button>
-                <button type="button" class="forum-tab" data-forum-tab="unanswered">Precisam de ajuda</button>
-                <button type="button" class="forum-tab" data-forum-tab="popular">Mais curtidas</button>
-                <button type="button" class="forum-tab" data-forum-tab="mine">Minhas dúvidas</button>
-              </div>
+              <div class="search"><i data-icon="search"></i><input type="search" id="forum-search" placeholder="Buscar perguntas" aria-label="Buscar perguntas" /></div>
+              <select id="forum-category" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
             </div>
-            <div class="topic-list" id="topic-list"></div>
+            <div class="forum-status-tabs" role="tablist">
+              <button type="button" class="forum-tab active" data-forum-tab="recent">Recentes</button>
+              <button type="button" class="forum-tab" data-forum-tab="unanswered">Sem resposta</button>
+              <button type="button" class="forum-tab" data-forum-tab="votes">Mais votadas</button>
+              <button type="button" class="forum-tab" data-forum-tab="mine">Minhas perguntas</button>
+            </div>
+            <p class="forum-count" id="forum-count"></p>
+            <div class="question-list" id="question-list"></div>
           </div>
           <aside class="forum-side">
-            <section class="card author-callout">
-              <span class="avatar avatar-orange">💡</span>
-              <h3>Sua resposta faz a diferença!</h3>
-              <p>Mesmo uma dica rápida pode destravar os estudos de um colega ingressante. Participe das discussões!</p>
-              <button class="primary" data-open-modal="pergunta"><i data-icon="plus"></i>Criar nova discussão</button>
+            <section class="card">
+              <h3>Como fazer uma boa pergunta</h3>
+              <ol class="howto-list">
+                <li>Procure antes no fórum e nas perguntas frequentes.</li>
+                <li>Escreva no título a dúvida em uma frase.</li>
+                <li>Nos detalhes, conte o que já tentou.</li>
+                <li>Escolha a categoria certa.</li>
+                <li>Quando uma resposta resolver, clique em <strong>Aceitar</strong>.</li>
+              </ol>
             </section>
             <section class="card">
-              <p class="eyebrow">TAGS EM DESTAQUE</p>
-              <div class="forum-tag-cloud">
-                <button class="topic-tag" data-forum-filter="lógica"># lógica de programação</button>
-                <button class="topic-tag" data-forum-filter="faltas"># faltas e Q-Acadêmico</button>
-                <button class="topic-tag" data-forum-filter="estágio"># primeiro estágio</button>
-                <button class="topic-tag" data-forum-filter="prova"># provas e avaliações</button>
-                <button class="topic-tag" data-forum-filter="campus"># vida no campus</button>
-              </div>
+              <h3>Como funcionam os votos</h3>
+              <p class="side-text"><strong>▲ Útil</strong> indica que a pergunta ou resposta ajudou. Cada pessoa vota uma vez; clique de novo para desfazer. Não é possível votar no próprio conteúdo.</p>
             </section>
           </aside>
         </div>
       </section>
 
-      <section class="view" id="mural">
+      <!-- FAQ ========================================================== -->
+      <section class="view" id="faq">
         <div class="page-heading">
-          <div><p class="eyebrow">PERGUNTAS FREQUENTES (FAQ)</p><h1>Central de Dúvidas e Guia do Estudante ADS.</h1><p class="subtitle">Respostas diretas organizadas por categoria para as principais dúvidas de quem está no curso.</p></div>
-          <button class="primary" data-roles="PADRINHO" data-open-modal="dica" hidden><i data-icon="plus"></i>Adicionar item ao FAQ</button>
+          <div><h1>Perguntas frequentes</h1><p class="subtitle">Respostas rápidas sobre o programa e a plataforma.</p></div>
+          <button class="primary" data-roles="ADMIN" data-open-modal="faq" hidden><i data-icon="plus"></i>Adicionar pergunta</button>
         </div>
-        <div class="featured-tip faq-hero">
-          <div>
-            <span class="tip-tag">GUIA RÁPIDO · FAQ INTERATIVO</span>
-            <h2>Tudo o que você precisa saber nos primeiros períodos de ADS</h2>
-            <p>Navegue pelas categorias abaixo ou pesquise sua dúvida. Clique em qualquer pergunta para expandir a resposta completa elaborada por veteranos e padrinhos.</p>
-            <div class="faq-search-box">
-              <i data-icon="search"></i>
-              <input type="search" id="faq-search" placeholder="Pesquisar no FAQ (ex.: laboratórios, faltas, Q-Acadêmico, estágio, apadrinhamento)..." />
-            </div>
-            <div class="faq-trending-bar" id="faq-trending-bar"></div>
-          </div>
-          <span class="big-emoji">🧭</span>
+        <div class="faq-toolbar">
+          <div class="search-input-wrap faq-search"><i data-icon="search"></i><input type="search" id="faq-search" placeholder="Buscar nas perguntas frequentes" aria-label="Buscar nas perguntas frequentes" /></div>
+          <div class="filter-bar" id="faq-categories-bar"></div>
         </div>
-        <div class="faq-categories-bar" id="faq-categories-bar">
-          <button type="button" class="filter active" data-faq-cat="">Todas as categorias</button>
-          <button type="button" class="filter" data-faq-cat="Vida no campus">🏫 Vida no campus</button>
-          <button type="button" class="filter" data-faq-cat="Rotina acadêmica">📅 Rotina acadêmica</button>
-          <button type="button" class="filter" data-faq-cat="Estudos e programação">💻 Estudos e programação</button>
-          <button type="button" class="filter" data-faq-cat="Organização">🗂️ Organização</button>
-          <button type="button" class="filter" data-faq-cat="Estágio e carreira">💼 Estágio e carreira</button>
-          <button type="button" class="filter" data-faq-cat="Sobre o apadrinhamento">🤝 Sobre o apadrinhamento</button>
-        </div>
-        <section class="card faq-forum-suggestions" id="faq-forum-suggestions" hidden></section>
-        <div class="faq-list" id="mural-grid"></div>
+        <div id="faq-list"></div>
+        <section class="card faq-footer">
+          <div><h2>Não encontrou a resposta?</h2><p>Pergunte no fórum. Padrinhos e colegas podem responder.</p></div>
+          <button class="primary" data-view="forum">Ir para o fórum</button>
+        </section>
       </section>
 
+      <!-- ADMINISTRAÇÃO ================================================ -->
       <section class="view" id="admin" data-roles="ADMIN" hidden>
-        <div class="page-heading"><div><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Visão geral da comunidade.</h1><p class="subtitle">Acompanhe conexões, participação e pontos de atenção.</p></div><button class="primary" data-toast="Novo aviso criado"><i data-icon="plus"></i>Publicar aviso</button></div>
-        <div class="metrics"><article class="metric"><span class="metric-icon green"><i data-icon="users"></i></span><div><p>CALOUROS CADASTRADOS</p><strong>86</strong><small class="positive">↑ 12 nesta semana</small></div></article><article class="metric"><span class="metric-icon purple"><i data-icon="heart"></i></span><div><p>VÍNCULOS ATIVOS</p><strong>61</strong><small class="positive">71% dos calouros</small></div></article><article class="metric"><span class="metric-icon orange"><i data-icon="message"></i></span><div><p>PERGUNTAS RESPONDIDAS</p><strong>142</strong><small class="positive">↑ 18 esta semana</small></div></article><article class="metric"><span class="metric-icon blue"><i data-icon="clock"></i></span><div><p>AGUARDANDO MATCH</p><strong>08</strong><small>Requer atenção</small></div></article></div>
-        <div class="admin-grid"><section class="card"><div class="card-heading"><div><p class="eyebrow">PENDÊNCIAS</p><h2>Solicitações aguardando ação</h2></div><button class="text-button">Ver todas <i data-icon="arrow"></i></button></div><div class="table"><div class="table-row table-head"><span>ESTUDANTE</span><span>PERFIL</span><span>SITUAÇÃO</span><span></span></div></div></section><section class="card admin-actions"><p class="eyebrow">GESTÃO RÁPIDA</p><button class="outline" data-toast="Gestão de usuários aberta"><i data-icon="users"></i>Gerenciar usuários</button><button class="outline" data-toast="Moderação do FAQ e fórum aberta"><i data-icon="bookmark"></i>Revisar FAQ e fórum</button><button class="outline" data-toast="Relatório gerado"><i data-icon="chart"></i>Relatório de mentorias</button></section></div>
+        <div class="page-heading"><div><h1>Administração</h1><p class="subtitle">Acompanhe o programa e mantenha as perguntas frequentes.</p></div></div>
+        <div class="metrics" id="admin-metrics"></div>
+        <div class="admin-grid">
+          <section class="card"><div class="card-heading"><div><h2>Pedidos aguardando resposta do padrinho</h2><p class="side-text">Somente acompanhamento: quem aceita ou recusa é o padrinho.</p></div></div><div class="table" id="admin-pending"></div></section>
+          <section class="card admin-actions"><p class="eyebrow">CONTEÚDO</p><button class="outline" data-view="faq"><i data-icon="bookmark"></i>Gerenciar perguntas frequentes</button><button class="outline" data-view="forum"><i data-icon="message"></i>Ver fórum</button></section>
+        </div>
       </section>
 
+      <!-- PERFIL ======================================================= -->
       <section class="view" id="perfil">
-        <div class="page-heading"><div><p class="eyebrow">MEU PERFIL</p><h1>Conte um pouco sobre você.</h1><p class="subtitle">Configure sua foto, interesses e seus dias e horários específicos disponíveis.</p></div></div>
+        <div class="page-heading"><div><h1>Meu perfil</h1><p class="subtitle">Estas informações aparecem para padrinhos e afilhados.</p></div></div>
         <form class="profile-form card" id="profile-form">
           <div class="profile-head">
-            <span class="avatar avatar-green profile-avatar" id="profile-avatar-preview">AS</span>
+            <span class="avatar avatar-green profile-avatar" id="profile-avatar-preview">?</span>
             <div>
-              <h2 id="profile-name-heading">Ana Souza</h2>
-              <p id="profile-email-heading">ana.souza@discente.ifpe.edu.br</p>
-              <small class="field-hint">Formatos aceitos: JPG, PNG, WEBP. A foto ficará visível no seu perfil.</small>
+              <h2 id="profile-name-heading"></h2>
+              <p id="profile-email-heading"></p>
+              <small class="field-hint">Foto em JPG, PNG ou WEBP.</small>
             </div>
             <div class="profile-photo-actions">
               <input type="file" id="profile-photo-input" accept="image/*" hidden />
@@ -390,57 +271,41 @@
             </div>
           </div>
           <div class="form-grid">
-            <label>Nome completo<input name="name" id="profile-name-input" value="Ana Souza" required /></label>
-            <label>Período
+            <label>Nome completo<input name="name" id="profile-name-input" required /></label>
+            <label data-roles="AFILHADO,PADRINHO">Período
               <select name="period" id="profile-period-select">
-                <option>1º período</option>
-                <option>2º período</option>
-                <option>3º período</option>
-                <option>4º período</option>
-                <option>5º período</option>
-                <option>6º período</option>
+                <option value="">Selecione o período</option>
+                <option>1º período</option><option>2º período</option><option>3º período</option><option>4º período</option><option>5º período</option><option>6º período</option>
               </select>
             </label>
           </div>
-          <label>Interesses e assuntos<input name="interests" id="profile-interests-input" value="Lógica, front-end e organização" placeholder="Ex.: Lógica de programação, Java, Front-end, Carreira..." /></label>
+          <label data-roles="AFILHADO,PADRINHO">Interesses<input name="interests" id="profile-interests-input" placeholder="Ex.: Lógica, Java, Front-end, Carreira" /></label>
 
-          <div class="profile-availability-section">
+          <div class="profile-availability-section" data-roles="AFILHADO,PADRINHO">
             <div class="availability-header">
-              <strong>Meus dias e horários específicos disponíveis</strong>
-              <small class="field-hint">Adicione os dias da semana e horários exatos em que você tem disponibilidade para encontros.</small>
+              <strong>Disponibilidade semanal</strong>
+              <small class="field-hint" id="availability-hint">Dias e horários em que você costuma estar livre. É só uma referência para propor encontros: não reserva horários.</small>
             </div>
             <div class="availability-slots-list" id="profile-slots-list"></div>
             <div class="availability-builder">
               <label>Dia da semana
                 <select id="profile-slot-day">
-                  <option value="Segunda-feira">Segunda-feira</option>
-                  <option value="Terça-feira">Terça-feira</option>
-                  <option value="Quarta-feira">Quarta-feira</option>
-                  <option value="Quinta-feira">Quinta-feira</option>
-                  <option value="Sexta-feira">Sexta-feira</option>
-                  <option value="Sábado">Sábado</option>
+                  <option>Segunda-feira</option><option>Terça-feira</option><option>Quarta-feira</option><option>Quinta-feira</option><option>Sexta-feira</option><option>Sábado</option>
                 </select>
               </label>
-              <label>Das
-                <input type="time" id="profile-slot-start" value="14:00" />
-              </label>
-              <label>Até
-                <input type="time" id="profile-slot-end" value="16:00" />
-              </label>
-              <button type="button" class="outline" id="profile-add-slot-btn"><i data-icon="plus"></i>Adicionar dia/horário</button>
+              <label>Das<input type="time" id="profile-slot-start" value="14:00" /></label>
+              <label>Até<input type="time" id="profile-slot-end" value="16:00" /></label>
+              <button type="button" class="outline" id="profile-add-slot-btn"><i data-icon="plus"></i>Adicionar horário</button>
             </div>
-            <input type="hidden" name="availability" id="profile-availability-input" />
           </div>
 
-          <div class="mentor-availability-preview" id="profile-mentor-availability-box" data-roles="AFILHADO" hidden></div>
-
-          <label>O que você espera do apadrinhamento?<textarea name="bio" id="profile-bio-input">Quero me organizar melhor para o início do curso e conhecer mais sobre as disciplinas.</textarea></label>
-          <div class="form-actions"><button type="button" class="outline" id="profile-cancel-btn">Cancelar</button><button class="primary" type="submit">Salvar alterações</button></div>
+          <label><span id="profile-bio-label">Sobre você</span><textarea name="bio" id="profile-bio-input" maxlength="1000"></textarea></label>
+          <div class="form-actions"><button type="button" class="outline" id="profile-cancel-btn">Descartar alterações</button><button class="primary" type="submit">Salvar</button></div>
         </form>
       </section>
     </main>
   </div>
-  <div class="modal-backdrop" id="modal"><section class="modal"><button class="modal-close" aria-label="Fechar">×</button><div id="modal-content"></div></section></div><div class="toast" id="toast"></div>
-  <script src="app.js"></script>
+  <div class="modal-backdrop" id="modal"><section class="modal" role="dialog" aria-modal="true"><button class="modal-close" aria-label="Fechar">×</button><div id="modal-content"></div></section></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

@@ -46,7 +46,7 @@
 
 /* Filtros Encontrar Padrinho */
 .mentor-filters-panel{margin-bottom:22px;padding:20px}
-.mentor-filters-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:14px;margin-bottom:16px}
+.mentor-filters-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:14px;margin-bottom:0}
 .filter-field{display:grid;gap:6px;font-size:12px;font-weight:700;color:#4a574e}
 .filter-field select,.search-input-wrap{border:1px solid #cbd6ce;border-radius:9px;background:#fff;height:42px;padding:0 12px;font-size:13px;color:var(--ink)}
 .search-input-wrap{display:flex;align-items:center;gap:8px}
@@ -235,7 +235,74 @@
   .chat-workspace,.chat-thread-panel{min-height:auto}
   .chat-contacts-list{max-height:240px}
   .profile-head{flex-wrap:wrap}
-  .profile-head button{display:inline-flex!important}
+  .profile-head button:not([hidden]){display:inline-flex!important}
   .profile-photo-actions{width:100%;flex-direction:row;justify-content:flex-start;margin-left:0}
 }
 @media(max-width:420px){.auth-screen{padding:12px}.auth-card{padding:20px 16px}.field-pair{grid-template-columns:1fr}.auth-tabs{margin-bottom:18px}}
+
+/* Revisão: badges de menu, histórico, fórum estilo Stack Overflow e FAQ enxuta */
+.nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#ee7258;color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center}
+.section-title{font:600 18px Outfit,sans-serif;margin:24px 0 12px;color:var(--ink)}
+.my-mentorship-card{margin-bottom:18px}
+.check-inline{display:inline-flex;align-items:center;gap:8px;height:42px;font-weight:600;font-size:13px;color:var(--ink);cursor:pointer}
+.check-inline input{accent-color:var(--green);width:16px;height:16px}
+.message-quote{margin:10px 0 0;padding:10px 14px;border-left:3px solid var(--green);background:var(--canvas);border-radius:0 8px 8px 0;font-size:13px;color:var(--ink)}
+.inline-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.clickable-row{cursor:pointer;border-radius:8px;padding-left:6px;padding-right:6px;transition:.15s}
+.clickable-row:hover{background:var(--canvas)}
+.history-box{margin-top:20px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:14px 18px}
+.history-box summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--muted)}
+.history-box[open] summary{margin-bottom:12px;color:var(--ink)}
+
+/* Fórum estilo Stack Overflow */
+.forum-toolbar{grid-template-columns:1fr 220px;align-items:center}
+.forum-toolbar select{height:47px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 12px;font-size:13px;color:var(--ink)}
+.forum-count{font-size:12px;color:var(--muted);margin:10px 0 12px;font-weight:600}
+.question-list{display:grid;gap:12px}
+.so-question-card{display:grid;grid-template-columns:148px 1fr;gap:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);transition:.15s}
+.so-question-card:hover{border-color:#9fd4b0}
+.so-stats{display:flex;flex-direction:column;gap:8px;justify-content:center}
+.so-stat{display:flex;align-items:baseline;justify-content:space-between;padding:6px 10px;border-radius:8px;background:var(--canvas);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.so-stat strong{font:700 15px Outfit,sans-serif;color:var(--ink)}
+.so-stat.answered{border-color:#9fd4b0;background:#f4fbf6;color:var(--green)}
+.so-stat.answered strong{color:var(--green)}
+.so-stat.accepted{border-color:var(--green);background:var(--green);color:#fff}
+.so-stat.accepted strong{color:#fff}
+.so-body{min-width:0;display:grid;gap:8px}
+.so-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.so-header h2{font:600 17px/1.3 Outfit,sans-serif;margin:0}
+.so-header h2 button{all:unset;cursor:pointer;color:var(--ink)}
+.so-header h2 button:hover{color:var(--green)}
+.so-excerpt{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.so-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
+.so-footer small{font-size:11.5px;color:var(--muted)}
+.so-modal-question{display:flex;gap:14px;align-items:flex-start;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.so-vote-col{flex-shrink:0}
+.vote-btn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:48px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--canvas);color:var(--ink);font-weight:700;font-size:13px;gap:2px;transition:.15s}
+.vote-btn:hover:not(:disabled){border-color:var(--green);background:var(--green-light);color:var(--green)}
+.vote-btn.voted{border-color:var(--green);background:var(--green);color:#fff}
+.vote-btn:disabled{opacity:.55;cursor:not-allowed}
+.so-answer{display:flex;gap:12px;padding:14px;border-radius:12px;background:var(--canvas);border:1px solid var(--line)}
+.so-answer.is-accepted{background:#f3faf5;border-color:#9fd4b0}
+.so-answer-body{flex:1;min-width:0}
+.accepted-tag{display:inline-block;margin-bottom:6px;font-size:11px;font-weight:700;color:var(--green);background:var(--green-light);padding:3px 9px;border-radius:99px}
+.so-answer-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.howto-list{margin:10px 0 0;padding-left:18px;display:grid;gap:6px;font-size:12.5px;color:var(--muted);line-height:1.45}
+.side-text{font-size:12.5px;color:var(--muted);line-height:1.5;margin:8px 0 0}
+
+/* FAQ enxuta */
+.faq-toolbar{display:grid;gap:14px;margin-bottom:18px}
+.faq-search{max-width:460px}
+.faq-toolbar .filter-bar{margin-bottom:0}
+.faq-footer{margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.faq-footer p{margin:4px 0 0}
+
+/* Admin 5 métricas */
+#admin-metrics.metrics{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+
+@media(max-width:760px){
+  .forum-toolbar{grid-template-columns:1fr}
+  .so-question-card{grid-template-columns:1fr}
+  .so-stats{flex-direction:row}
+  .so-stat{flex:1}
+}
