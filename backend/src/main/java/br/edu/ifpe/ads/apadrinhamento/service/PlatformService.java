@@ -4,33 +4,41 @@ import br.edu.ifpe.ads.apadrinhamento.domain.*;
 import br.edu.ifpe.ads.apadrinhamento.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.text.Normalizer;
 import java.time.*;
 import java.util.*;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+/**
+ * Regras de negócio da plataforma. Cada regra está identificada com o código usado em
+ * docs/revisao-orientador/02-glossario-e-regras-de-negocio.md (ex.: RN01).
+ */
 @Service @Transactional
 public class PlatformService {
+    /** RN02 - quantidade máxima de afilhados ativos por padrinho. */
+    public static final int MAX_GODCHILDREN_PER_MENTOR=3;
+    public static final List<String> FORUM_CATEGORIES=List.of("Lógica e programação","Disciplinas e provas","Rotina acadêmica","Estágio e carreira","Vida no campus");
+    public static final List<String> FAQ_CATEGORIES=List.of("Apadrinhamento","Encontros e mensagens","Conta e perfil","Vida acadêmica");
+
     private final UserRepository users;
     private final MentorshipRepository mentorships;
     private final MeetingRepository meetings;
     private final QuestionRepository questions;
     private final AnswerRepository answers;
-    private final TipRepository tips;
+    private final QuestionVoteRepository questionVotes;
+    private final AnswerVoteRepository answerVotes;
+    private final FaqItemRepository faq;
     private final ReviewRepository reviews;
     private final ChatMessageRepository messages;
 
-    public PlatformService(UserRepository u,MentorshipRepository m,MeetingRepository me,QuestionRepository q,AnswerRepository a,TipRepository t,ReviewRepository r,ChatMessageRepository cm){
-        users=u;mentorships=m;meetings=me;questions=q;answers=a;tips=t;reviews=r;messages=cm;
+    public PlatformService(UserRepository users,MentorshipRepository mentorships,MeetingRepository meetings,QuestionRepository questions,AnswerRepository answers,
+                           QuestionVoteRepository questionVotes,AnswerVoteRepository answerVotes,FaqItemRepository faq,ReviewRepository reviews,ChatMessageRepository messages){
+        this.users=users;this.mentorships=mentorships;this.meetings=meetings;this.questions=questions;this.answers=answers;
+        this.questionVotes=questionVotes;this.answerVotes=answerVotes;this.faq=faq;this.reviews=reviews;this.messages=messages;
     }
+
+    // ---------------------------------------------------------------- Usuário e perfil
 
     public UserAccount user(String email){return users.findByEmailIgnoreCase(email).orElseThrow(()->new IllegalArgumentException("Usuário não encontrado"));}
-    public List<UserAccount> mentors(){return users.findByRoleAndActiveTrue(Role.PADRINHO);}
-
-    public UserAccount updateProfile(String email,String name,String period,String interests,String availability,String bio){
-        return updateProfile(email,name,period,interests,availability,null,bio,null);
-    }
 
     public UserAccount updateProfile(String email,String name,String period,String interests,String availability,String availabilitySlots,String bio,String avatarUrl){
         var u=user(email);
@@ -44,13 +52,6 @@ public class PlatformService {
         return users.save(u);
     }
 
-    public UserAccount updateAvailability(String email,String availability,String availabilitySlots){
-        var u=user(email);
-        u.setAvailability(availability);
-        u.setAvailabilitySlots(availabilitySlots);
-        return users.save(u);
-    }
-
     public UserAccount updatePhoto(String email,String avatarUrl){
         var u=user(email);
         u.setAvatarUrl(avatarUrl==null||avatarUrl.isBlank()?null:avatarUrl.trim());
@@ -59,46 +60,88 @@ public class PlatformService {
 
     public UserAccount updateSteps(String email,List<String> completedSteps){
         var u=user(email);
-        String joined=completedSteps==null?"":completedSteps.stream().filter(Objects::nonNull).map(String::trim).filter(s->!s.isEmpty()).distinct().collect(Collectors.joining(","));
-        u.setCompletedSteps(joined);
+        u.setCompletedSteps(joinCsv(splitCsv(""),completedSteps));
         return users.save(u);
     }
 
     public UserAccount markNotificationsRead(String email,List<String> ids){
         var u=user(email);
-        var set=new LinkedHashSet<>(splitCsv(u.getReadNotifications()));
-        if(ids!=null)ids.stream().filter(Objects::nonNull).map(String::trim).filter(s->!s.isEmpty()).forEach(set::add);
-        u.setReadNotifications(String.join(",",set));
+        u.setReadNotifications(joinCsv(splitCsv(u.getReadNotifications()),ids));
         return users.save(u);
     }
 
     public UserAccount archiveNotifications(String email,List<String> ids){
         var u=user(email);
-        var readSet=new LinkedHashSet<>(splitCsv(u.getReadNotifications()));
-        var archSet=new LinkedHashSet<>(splitCsv(u.getArchivedNotifications()));
-        if(ids!=null){
-            ids.stream().filter(Objects::nonNull).map(String::trim).filter(s->!s.isEmpty()).forEach(id->{
-                readSet.add(id);
-                archSet.add(id);
-            });
-        }
-        u.setReadNotifications(String.join(",",readSet));
-        u.setArchivedNotifications(String.join(",",archSet));
+        u.setReadNotifications(joinCsv(splitCsv(u.getReadNotifications()),ids));
+        u.setArchivedNotifications(joinCsv(splitCsv(u.getArchivedNotifications()),ids));
         return users.save(u);
     }
 
-    private List<String> splitCsv(String raw){
-        if(raw==null||raw.isBlank())return List.of();
-        return Arrays.stream(raw.split(",")).map(String::trim).filter(s->!s.isEmpty()).distinct().toList();
+    // ---------------------------------------------------------------- Padrinhos
+
+    public List<MentorInfo> mentors(){
+        return users.findByRoleAndActiveTrue(Role.PADRINHO).stream()
+            .map(u->new MentorInfo(u,mentorships.countByMentorIdAndStatus(u.getId(),MentorshipStatus.ATIVO),MAX_GODCHILDREN_PER_MENTOR))
+            .toList();
     }
 
-    public Mentorship requestMentorship(String email,Long mentorId){
+    // ---------------------------------------------------------------- Pedido de apadrinhamento
+
+    /** UC: Enviar pedido de apadrinhamento (afilhado). */
+    public Mentorship requestMentorship(String email,Long mentorId,String message){
         var child=user(email);
-        if(child.getRole()!=Role.AFILHADO)throw new IllegalArgumentException("Somente afilhados podem solicitar padrinhos");
+        if(child.getRole()!=Role.AFILHADO)throw new IllegalArgumentException("Somente afilhados podem enviar pedidos de apadrinhamento");
+        String text=message==null?"":message.trim();
+        if(text.length()<10)throw new IllegalArgumentException("Escreva uma mensagem de apresentação com pelo menos 10 caracteres");
+        if(text.length()>500)throw new IllegalArgumentException("A mensagem de apresentação deve ter no máximo 500 caracteres");
+        // RN01 - o afilhado tem no máximo um pedido pendente OU um apadrinhamento ativo
+        if(mentorships.existsByGodchildIdAndStatusIn(child.getId(),List.of(MentorshipStatus.PENDENTE,MentorshipStatus.ATIVO)))
+            throw new IllegalArgumentException("Você já tem um pedido pendente ou um padrinho ativo. Cancele o pedido ou encerre o apadrinhamento antes de enviar outro.");
         var mentor=users.findById(mentorId).filter(u->u.getRole()==Role.PADRINHO&&u.isActive()).orElseThrow(()->new IllegalArgumentException("Padrinho não encontrado"));
-        if(mentorships.existsByMentorIdAndGodchildIdAndStatusIn(mentorId,child.getId(),List.of(MentorshipStatus.PENDENTE,MentorshipStatus.ATIVO)))
-            throw new IllegalArgumentException("Já existe uma solicitação ou vínculo com este padrinho");
-        return mentorships.save(new Mentorship(mentor,child));
+        ensureMentorHasCapacity(mentor);
+        return mentorships.save(new Mentorship(mentor,child,text));
+    }
+
+    /** UC: Responder pedido -> aceitar (padrinho). */
+    public Mentorship acceptMentorship(String email,Long id){
+        var actor=user(email);
+        var m=mentorship(id);
+        if(!m.isMentor(actor))throw new IllegalArgumentException("Somente o padrinho que recebeu o pedido pode aceitá-lo");
+        requireStatus(m,MentorshipStatus.PENDENTE,"Somente pedidos pendentes podem ser aceitos");
+        ensureMentorHasCapacity(m.getMentor());
+        m.setStatus(MentorshipStatus.ATIVO);
+        return mentorships.save(m);
+    }
+
+    /** UC: Responder pedido -> recusar (padrinho). */
+    public Mentorship refuseMentorship(String email,Long id){
+        var actor=user(email);
+        var m=mentorship(id);
+        if(!m.isMentor(actor))throw new IllegalArgumentException("Somente o padrinho que recebeu o pedido pode recusá-lo");
+        requireStatus(m,MentorshipStatus.PENDENTE,"Somente pedidos pendentes podem ser recusados");
+        m.setStatus(MentorshipStatus.RECUSADO);
+        return mentorships.save(m);
+    }
+
+    /** UC: Cancelar pedido (afilhado), antes da resposta do padrinho. O registro é mantido para histórico. */
+    public Mentorship cancelMentorshipRequest(String email,Long id){
+        var actor=user(email);
+        var m=mentorship(id);
+        if(!m.isGodchild(actor))throw new IllegalArgumentException("Somente o afilhado que enviou o pedido pode cancelá-lo");
+        requireStatus(m,MentorshipStatus.PENDENTE,"Somente pedidos pendentes podem ser cancelados");
+        m.setStatus(MentorshipStatus.CANCELADO);
+        return mentorships.save(m);
+    }
+
+    /** UC: Encerrar apadrinhamento (padrinho ou afilhado). RN05 - encontros futuros são cancelados. */
+    public Mentorship endMentorship(String email,Long id){
+        var actor=user(email);
+        var m=mentorship(id);
+        if(!m.isParticipant(actor))throw new IllegalArgumentException("Você não participa deste apadrinhamento");
+        requireStatus(m,MentorshipStatus.ATIVO,"Somente apadrinhamentos ativos podem ser encerrados");
+        m.setStatus(MentorshipStatus.ENCERRADO);
+        meetingsOf(m).stream().filter(Meeting::occupiesSchedule).forEach(me->{me.setStatus(MeetingStatus.CANCELADO);meetings.save(me);});
+        return mentorships.save(m);
     }
 
     public List<Mentorship> myMentorships(String email){
@@ -106,500 +149,288 @@ public class PlatformService {
         return mentorships.findByMentorIdOrGodchildIdOrderByRequestedAtDesc(u.getId(),u.getId());
     }
 
-    public Mentorship updateMentorship(String email,Long id,MentorshipStatus status){
-        var actor=user(email);
-        var m=mentorships.findById(id).orElseThrow(()->new IllegalArgumentException("Vínculo não encontrado"));
-        boolean isChildCancel = (status==MentorshipStatus.ENCERRADO||status==MentorshipStatus.RECUSADO)&&Objects.equals(m.getGodchild().getId(),actor.getId());
-        boolean allowed=actor.getRole()==Role.ADMIN||Objects.equals(m.getMentor().getId(),actor.getId())||isChildCancel;
-        if(!allowed)throw new IllegalArgumentException("Você não pode alterar este vínculo");
-        if(status==MentorshipStatus.ATIVO&&m.getStatus()!=MentorshipStatus.PENDENTE)throw new IllegalArgumentException("Apenas solicitações pendentes podem ser aceitas");
-        m.setStatus(status);
-        return mentorships.save(m);
+    public boolean isReviewed(Long mentorshipId){
+        return mentorshipId!=null&&reviews.existsByMentorshipId(mentorshipId);
     }
 
-    public void cancelMentorship(String email,Long id){
-        var actor=user(email);
-        var m=mentorships.findById(id).orElseThrow(()->new IllegalArgumentException("Solicitação não encontrada"));
-        boolean allowed=actor.getRole()==Role.ADMIN||Objects.equals(m.getGodchild().getId(),actor.getId())||Objects.equals(m.getMentor().getId(),actor.getId());
-        if(!allowed)throw new IllegalArgumentException("Você não pode cancelar esta solicitação");
-        if(m.getStatus()==MentorshipStatus.PENDENTE){
-            mentorships.delete(m);
-        }else{
-            m.setStatus(MentorshipStatus.ENCERRADO);
-            mentorships.save(m);
-        }
+    private void ensureMentorHasCapacity(UserAccount mentor){
+        if(mentorships.countByMentorIdAndStatus(mentor.getId(),MentorshipStatus.ATIVO)>=MAX_GODCHILDREN_PER_MENTOR)
+            throw new IllegalArgumentException("Este padrinho já acompanha "+MAX_GODCHILDREN_PER_MENTOR+" afilhados e não tem vagas no momento");
     }
+
+    // ---------------------------------------------------------------- Encontros
 
     public List<Meeting> myMeetings(String email){return meetings.findForUser(user(email).getId());}
 
-    public Meeting createMeeting(String email,Long mentorshipId,String title,LocalDateTime startsAt,int duration,String format){
+    /** UC: Propor encontro. Padrinho e afilhado usam a mesma ação; o outro participante responde. */
+    public Meeting proposeMeeting(String email,Long mentorshipId,String title,LocalDateTime startsAt,int duration,String format){
         var actor=user(email);
-        var m=mentorships.findById(mentorshipId).orElseThrow(()->new IllegalArgumentException("Vínculo não encontrado"));
-        if(actor.getRole()!=Role.PADRINHO||!Objects.equals(m.getMentor().getId(),actor.getId()))
-            throw new IllegalArgumentException("Somente o padrinho do vínculo pode agendar encontros");
-        return saveValidatedMeeting(m,title,startsAt,duration,format,Role.PADRINHO);
-    }
-
-    public Meeting requestMeeting(String email,Long mentorshipId,String title,LocalDateTime startsAt,int duration,String format){
-        var actor=user(email);
-        var m=mentorships.findById(mentorshipId).orElseThrow(()->new IllegalArgumentException("Vínculo não encontrado"));
-        if(actor.getRole()!=Role.AFILHADO||!Objects.equals(m.getGodchild().getId(),actor.getId()))
-            throw new IllegalArgumentException("Somente o afilhado do vínculo pode solicitar encontros");
-        return saveValidatedMeeting(m,title,startsAt,duration,format,Role.AFILHADO);
-    }
-
-    public Meeting scheduleOrRequestMeeting(String email,Long mentorshipId,String title,LocalDateTime startsAt,int duration,String format){
-        var actor=user(email);
-        if(actor.getRole()==Role.AFILHADO){
-            return requestMeeting(email,mentorshipId,title,startsAt,duration,format);
-        }
-        return createMeeting(email,mentorshipId,title,startsAt,duration,format);
-    }
-
-    private Meeting saveValidatedMeeting(Mentorship m,String title,LocalDateTime startsAt,int duration,String format,Role proposedBy){
-        if(m.getStatus()!=MentorshipStatus.ATIVO)throw new IllegalArgumentException("O vínculo precisa estar ativo");
-        if(startsAt==null||startsAt.isBefore(LocalDateTime.now()))throw new IllegalArgumentException("O encontro precisa estar no futuro");
-        var normalizedStart=startsAt.withSecond(0).withNano(0);
+        var m=mentorship(mentorshipId);
+        if(!m.isParticipant(actor))throw new IllegalArgumentException("Você não participa deste apadrinhamento");
+        // RN06 - encontros só existem dentro de um apadrinhamento ativo
+        requireStatus(m,MentorshipStatus.ATIVO,"Só é possível propor encontros em um apadrinhamento ativo");
+        if(startsAt==null||!startsAt.isAfter(LocalDateTime.now()))throw new IllegalArgumentException("Escolha uma data e horário no futuro");
+        var start=startsAt.withSecond(0).withNano(0);
         int dur=duration>0?duration:45;
-        validateNoConflict(m,normalizedStart,dur,null);
-        return meetings.save(new Meeting(m,title,normalizedStart,dur,format,proposedBy));
+        validateNoConflict(m,start,dur,null);
+        return meetings.save(new Meeting(m,title.trim(),start,dur,format,m.isMentor(actor)?Role.PADRINHO:Role.AFILHADO));
     }
 
-    private void validateNoConflict(Mentorship m,LocalDateTime startsAt,int durationMinutes,Long excludeMeetingId){
-        LocalDateTime endsAt=startsAt.plusMinutes(durationMinutes>0?durationMinutes:45);
+    /** UC: Responder proposta -> aceitar. RN07 - somente quem NÃO propôs pode aceitar. */
+    public Meeting acceptMeeting(String email,Long id){
+        var meeting=meeting(id);
+        var actor=user(email);
+        ensureIsResponder(actor,meeting);
+        requireMeetingStatus(meeting,MeetingStatus.PROPOSTO,"Somente propostas pendentes podem ser aceitas");
+        if(!meeting.getStartsAt().isAfter(LocalDateTime.now()))throw new IllegalArgumentException("Esta proposta já passou do horário e não pode ser aceita");
+        validateNoConflict(meeting.getMentorship(),meeting.getStartsAt(),meeting.getDurationMinutes(),meeting.getId());
+        meeting.setStatus(MeetingStatus.CONFIRMADO);
+        return meetings.save(meeting);
+    }
+
+    /** UC: Responder proposta -> recusar. RN07 - somente quem NÃO propôs pode recusar. */
+    public Meeting refuseMeeting(String email,Long id){
+        var meeting=meeting(id);
+        ensureIsResponder(user(email),meeting);
+        requireMeetingStatus(meeting,MeetingStatus.PROPOSTO,"Somente propostas pendentes podem ser recusadas");
+        meeting.setStatus(MeetingStatus.RECUSADO);
+        return meetings.save(meeting);
+    }
+
+    /** UC: Cancelar encontro. Proposta: só quem propôs. Encontro confirmado: qualquer participante, antes do início. */
+    public Meeting cancelMeeting(String email,Long id){
+        var meeting=meeting(id);
+        var actor=user(email);
+        ensureParticipant(actor,meeting.getMentorship());
+        if(meeting.getStatus()==MeetingStatus.PROPOSTO){
+            if(!isProposer(actor,meeting))throw new IllegalArgumentException("Você não propôs este encontro. Use a opção Recusar.");
+        }else if(meeting.getStatus()==MeetingStatus.CONFIRMADO){
+            if(!meeting.getStartsAt().isAfter(LocalDateTime.now()))throw new IllegalArgumentException("Encontros que já começaram não podem ser cancelados");
+        }else{
+            throw new IllegalArgumentException("Este encontro não pode mais ser cancelado");
+        }
+        meeting.setStatus(MeetingStatus.CANCELADO);
+        return meetings.save(meeting);
+    }
+
+    /** UC: Marcar encontro como realizado. RN08 - só depois do horário de início de um encontro confirmado. */
+    public Meeting completeMeeting(String email,Long id){
+        var meeting=meeting(id);
+        ensureParticipant(user(email),meeting.getMentorship());
+        requireMeetingStatus(meeting,MeetingStatus.CONFIRMADO,"Somente encontros confirmados podem ser marcados como realizados");
+        if(meeting.getStartsAt().isAfter(LocalDateTime.now()))throw new IllegalArgumentException("O encontro ainda não aconteceu");
+        meeting.setStatus(MeetingStatus.CONCLUIDO);
+        return meetings.save(meeting);
+    }
+
+    /** RN09 - padrinho e afilhado não podem ter dois encontros ativos no mesmo horário. */
+    private void validateNoConflict(Mentorship m,LocalDateTime startsAt,int durationMinutes,Long ignoreMeetingId){
+        LocalDateTime endsAt=startsAt.plusMinutes(durationMinutes);
         Set<Meeting> related=new LinkedHashSet<>();
         related.addAll(meetings.findForUser(m.getMentor().getId()));
         related.addAll(meetings.findForUser(m.getGodchild().getId()));
         for(Meeting existing:related){
-            if(excludeMeetingId!=null&&Objects.equals(existing.getId(),excludeMeetingId))continue;
-            if(existing.getStatus()!=MeetingStatus.PROPOSTO&&existing.getStatus()!=MeetingStatus.CONFIRMADO)continue;
-            LocalDateTime exStart=existing.getStartsAt().withSecond(0).withNano(0);
-            LocalDateTime exEnd=exStart.plusMinutes(existing.getDurationMinutes()>0?existing.getDurationMinutes():45);
-            if(exStart.isBefore(endsAt)&&startsAt.isBefore(exEnd)){
-                throw new IllegalArgumentException("Conflito de agendamento: já existe um encontro solicitado ou agendado para este mesmo dia e horário.");
-            }
+            if(Objects.equals(existing.getId(),ignoreMeetingId)||!existing.occupiesSchedule())continue;
+            if(existing.getStartsAt().isBefore(endsAt)&&startsAt.isBefore(existing.getEndsAt()))
+                throw new IllegalArgumentException("Conflito de horário: já existe um encontro proposto ou confirmado nesse período");
         }
     }
 
-    public Meeting updateMeeting(String email,Long id,MeetingStatus status){
-        var actor=user(email);
-        var meeting=meetings.findById(id).orElseThrow(()->new IllegalArgumentException("Encontro não encontrado"));
+    private boolean isProposer(UserAccount actor,Meeting meeting){
         var m=meeting.getMentorship();
-        ensureParticipant(actor,m);
-        boolean admin=actor.getRole()==Role.ADMIN,mentor=Objects.equals(m.getMentor().getId(),actor.getId()),godchild=Objects.equals(m.getGodchild().getId(),actor.getId());
-        Role proposer=meeting.getProposedBy();
-        switch(status){
-            case CONFIRMADO->{
-                if(proposer==Role.AFILHADO){
-                    if(!mentor&&!admin)throw new IllegalArgumentException("Somente o padrinho convidado pode confirmar a solicitação de encontro");
-                }else{
-                    if(!godchild&&!admin)throw new IllegalArgumentException("Somente o afilhado convidado pode confirmar o encontro");
-                }
-                if(meeting.getStatus()!=MeetingStatus.PROPOSTO)throw new IllegalArgumentException("Apenas encontros propostos podem ser confirmados");
-                validateNoConflict(m,meeting.getStartsAt().withSecond(0).withNano(0),meeting.getDurationMinutes(),meeting.getId());
-            }
-            case CANCELADO->{if(meeting.getStatus()!=MeetingStatus.PROPOSTO&&meeting.getStatus()!=MeetingStatus.CONFIRMADO)throw new IllegalArgumentException("Este encontro não pode mais ser cancelado");}
-            case CONCLUIDO->{if(!mentor&&!admin)throw new IllegalArgumentException("Somente o padrinho pode concluir o encontro");if(meeting.getStatus()!=MeetingStatus.CONFIRMADO)throw new IllegalArgumentException("Apenas encontros confirmados podem ser concluídos");}
-            case PROPOSTO->throw new IllegalArgumentException("Um encontro não pode voltar a ser proposto");
-        }
-        meeting.setStatus(status);
-        var saved=meetings.save(meeting);
-        if(status==MeetingStatus.CONFIRMADO&&proposer==Role.AFILHADO){
-            adjustMentorAvailabilityForMeeting(m.getMentor(),meeting.getStartsAt(),meeting.getDurationMinutes());
-        }
-        return saved;
+        return meeting.getProposedBy()==Role.PADRINHO?m.isMentor(actor):m.isGodchild(actor);
     }
 
+    private void ensureIsResponder(UserAccount actor,Meeting meeting){
+        ensureParticipant(actor,meeting.getMentorship());
+        if(isProposer(actor,meeting))throw new IllegalArgumentException("Quem propôs o encontro não pode responder à própria proposta");
+    }
+
+    // ---------------------------------------------------------------- Mensagens
+
+    /** Lista de conversas: apadrinhamentos ativos e encerrados que tenham histórico. */
     public List<ChatContactInfo> chatContacts(String email){
         var actor=user(email);
-        var myMentorships=mentorships.findByMentorIdOrGodchildIdOrderByRequestedAtDesc(actor.getId(),actor.getId());
-        var myMeetings=meetings.findForUser(actor.getId());
         var now=LocalDateTime.now();
         List<ChatContactInfo> list=new ArrayList<>();
-        for(Mentorship m:myMentorships){
-            long msgCount=messages.countByMentorshipId(m.getId());
-            if(m.getStatus()==MentorshipStatus.RECUSADO)continue;
-            if(m.getStatus()==MentorshipStatus.ENCERRADO&&msgCount==0)continue;
-            UserAccount contact=Objects.equals(m.getMentor().getId(),actor.getId())?m.getGodchild():m.getMentor();
-            boolean unlocked=m.getStatus()==MentorshipStatus.ATIVO&&myMeetings.stream().anyMatch(me->Objects.equals(me.getMentorship().getId(),m.getId())&&(me.getStatus()==MeetingStatus.CONFIRMADO||me.getStatus()==MeetingStatus.CONCLUIDO));
-            var lastMsg=messages.findTopByMentorshipIdOrderByCreatedAtDesc(m.getId()).orElse(null);
-            LocalDateTime nextMeetingAt=myMeetings.stream()
-                .filter(me->Objects.equals(me.getMentorship().getId(),m.getId())&&(me.getStatus()==MeetingStatus.PROPOSTO||me.getStatus()==MeetingStatus.CONFIRMADO)&&!me.getStartsAt().isBefore(now))
-                .map(Meeting::getStartsAt)
-                .min(LocalDateTime::compareTo)
-                .orElse(null);
-            list.add(new ChatContactInfo(
-                m.getId(),
-                contact,
-                m.getStatus(),
-                unlocked,
-                lastMsg!=null?lastMsg.getContent():null,
-                lastMsg!=null?lastMsg.getCreatedAt():null,
-                lastMsg!=null?lastMsg.getSender().getName():null,
-                msgCount,
-                nextMeetingAt,
-                m.getRequestedAt()
-            ));
+        for(Mentorship m:myMentorships(email)){
+            long count=messages.countByMentorshipId(m.getId());
+            boolean visible=m.getStatus()==MentorshipStatus.ATIVO||(m.getStatus()==MentorshipStatus.ENCERRADO&&count>0);
+            if(!visible)continue;
+            var last=messages.findTopByMentorshipIdOrderByCreatedAtDesc(m.getId()).orElse(null);
+            var next=meetingsOf(m).stream().filter(me->me.occupiesSchedule()&&me.getStartsAt().isAfter(now)).map(Meeting::getStartsAt).min(LocalDateTime::compareTo).orElse(null);
+            Instant sortKey=last!=null&&last.getCreatedAt()!=null?last.getCreatedAt():(m.getUpdatedAt()!=null?m.getUpdatedAt():(m.getRequestedAt()!=null?m.getRequestedAt():Instant.EPOCH));
+            list.add(new ChatContactInfo(m.getId(),m.isMentor(actor)?m.getGodchild():m.getMentor(),m.getStatus(),
+                m.getStatus()==MentorshipStatus.ATIVO,
+                last==null?null:last.getContent(),last==null?null:last.getCreatedAt(),last==null?null:last.getSender().getName(),
+                next,sortKey));
         }
-        list.sort(Comparator
-            .comparingInt((ChatContactInfo c)->mentorshipSortOrder(c.mentorshipStatus()))
-            .thenComparing(Comparator.comparing(ChatContactInfo::chatUnlocked).reversed())
-            .thenComparing(Comparator.comparing((ChatContactInfo c)->c.lastMessageAt()!=null?c.lastMessageAt():c.requestedAt()).reversed())
-        );
+        list.sort(Comparator.comparing(ChatContactInfo::canSend).reversed().thenComparing(ChatContactInfo::sortKey,Comparator.nullsLast(Comparator.reverseOrder())));
         return list;
-    }
-
-    private int mentorshipSortOrder(MentorshipStatus status){
-        return switch(status){
-            case ATIVO->0;
-            case PENDENTE->1;
-            case ENCERRADO->2;
-            case RECUSADO->3;
-        };
     }
 
     public List<ChatMessage> messages(String email,Long mentorshipId){
-        var actor=user(email);
-        var m=mentorships.findById(mentorshipId).orElseThrow(()->new IllegalArgumentException("Vínculo não encontrado"));
-        ensureParticipant(actor,m);
+        var m=mentorship(mentorshipId);
+        ensureParticipant(user(email),m);
         return messages.findByMentorshipIdOrderByCreatedAtAsc(mentorshipId);
     }
 
+    /** RN10 - mensagens podem ser enviadas enquanto o apadrinhamento estiver ativo. */
     public ChatMessage sendMessage(String email,Long mentorshipId,String content){
         var actor=user(email);
-        var m=mentorships.findById(mentorshipId).orElseThrow(()->new IllegalArgumentException("Vínculo não encontrado"));
+        var m=mentorship(mentorshipId);
         ensureParticipant(actor,m);
-        boolean hasConfirmedMeeting=meetings.findForUser(actor.getId()).stream()
-            .anyMatch(me->Objects.equals(me.getMentorship().getId(),mentorshipId)&&(me.getStatus()==MeetingStatus.CONFIRMADO||me.getStatus()==MeetingStatus.CONCLUIDO));
-        if(!hasConfirmedMeeting){
-            throw new IllegalArgumentException("A troca de mensagens só é liberada após a confirmação do agendamento.");
-        }
-        String trimmed=content==null?"":content.trim();
-        if(trimmed.isEmpty())throw new IllegalArgumentException("Digite uma mensagem");
-        return messages.save(new ChatMessage(m,actor,trimmed));
+        requireStatus(m,MentorshipStatus.ATIVO,"As mensagens só podem ser enviadas enquanto o apadrinhamento estiver ativo");
+        String text=content==null?"":content.trim();
+        if(text.isEmpty())throw new IllegalArgumentException("Digite uma mensagem");
+        return messages.save(new ChatMessage(m,actor,text));
     }
 
-    public List<Question> questions(){return questions.findByVisibleTrueOrderByCreatedAtDesc();}
-    public Question createQuestion(String email,String title,String content,String category){return questions.save(new Question(user(email),title,content,category));}
-    public Question likeQuestion(String email,Long questionId){
-        user(email);
-        var q=questions.findById(questionId).filter(Question::isVisible).orElseThrow(()->new IllegalArgumentException("Pergunta não encontrada"));
-        q.incrementLikes();
-        return questions.save(q);
-    }
-    public List<Answer> answers(Long questionId){return answers.findByQuestionIdAndVisibleTrueOrderByCreatedAt(questionId);}
-    public long answerCount(Long questionId){return answers.countByQuestionIdAndVisibleTrue(questionId);}
-    public Answer createAnswer(String email,Long questionId,String content){var q=questions.findById(questionId).filter(Question::isVisible).orElseThrow(()->new IllegalArgumentException("Pergunta não encontrada"));return answers.save(new Answer(q,user(email),content));}
-    public List<Tip> tips(){return tips.findByVisibleTrueOrderByCreatedAtDesc();}
-    public Tip createTip(String email,String title,String content,String category){return createTip(email,title,content,category,null);}
-    public Tip createTip(String email,String title,String content,String category,Long sourceQuestionId){
-        var author=user(email);
-        if(author.getRole()!=Role.PADRINHO&&author.getRole()!=Role.ADMIN)throw new IllegalArgumentException("Somente padrinhos podem compartilhar dicas");
-        return tips.save(new Tip(author,title,content,category,sourceQuestionId));
+    // ---------------------------------------------------------------- Fórum
+
+    public List<QuestionSummary> questions(String email){
+        var me=user(email);
+        return questions.findByVisibleTrueOrderByCreatedAtDesc().stream().map(q->summary(q,me)).toList();
     }
 
-    public FaqSuggestionsData faqSuggestions(){
-        var visibleQuestions=questions.findByVisibleTrueOrderByCreatedAtDesc();
-        var visibleTips=tips.findByVisibleTrueOrderByCreatedAtDesc();
-        List<FaqForumSuggestion> topicSuggestions=new ArrayList<>();
-        Map<String,List<FaqForumSuggestion>> byCategory=new LinkedHashMap<>();
+    public QuestionSummary question(String email,Long id){return summary(visibleQuestion(id),user(email));}
 
-        for(Question q:visibleQuestions){
-            var qAnswers=answers.findByQuestionIdAndVisibleTrueOrderByCreatedAt(q.getId());
-            long ansCount=qAnswers.size();
-            int likes=q.getLikes();
-            long score=(likes*2L)+(ansCount*3L);
-            String suggestedCat=mapForumToFaqCategory(q.getCategory());
-            String searchKeyword=extractFaqSearchKeyword(q,visibleTips);
-            boolean alreadyInFaq=tips.existsBySourceQuestionIdAndVisibleTrue(q.getId())
-                ||visibleTips.stream().anyMatch(t->normalizeText(t.getTitle()).equals(normalizeText(q.getTitle())));
-            var bestAnswer=qAnswers.stream()
-                .filter(a->a.getAuthor().getRole()==Role.PADRINHO)
-                .findFirst()
-                .orElse(qAnswers.isEmpty()?null:qAnswers.get(0));
-            String excerpt=truncateText(q.getContent(),140);
-            String answerPreview=bestAnswer!=null?truncateText(bestAnswer.getContent(),180):null;
-            String answerAuthor=bestAnswer!=null?bestAnswer.getAuthor().getName():null;
-            var item=new FaqForumSuggestion(
-                q.getId(),q.getTitle(),excerpt,q.getCategory(),suggestedCat,searchKeyword,
-                likes,ansCount,score,answerPreview,answerAuthor,alreadyInFaq
-            );
-            topicSuggestions.add(item);
-            byCategory.computeIfAbsent(q.getCategory(),k->new ArrayList<>()).add(item);
-        }
+    public Question createQuestion(String email,String title,String content,String category){
+        if(!FORUM_CATEGORIES.contains(category))throw new IllegalArgumentException("Categoria inválida");
+        return questions.save(new Question(user(email),title.trim(),content.trim(),category));
+    }
 
-        List<FaqForumSuggestion> topTopics=topicSuggestions.stream()
-            .sorted(Comparator.comparingLong(FaqForumSuggestion::trendScore).reversed()
-                .thenComparingInt(FaqForumSuggestion::likes).reversed()
-                .thenComparingLong(FaqForumSuggestion::questionId).reversed())
-            .limit(6)
+    /** Respostas ordenadas como no Stack Overflow: aceita primeiro, depois mais votadas, depois mais antigas. */
+    public List<AnswerInfo> answers(String email,Long questionId){
+        var me=user(email);
+        var q=visibleQuestion(questionId);
+        return answers.findByQuestionIdAndVisibleTrueOrderByCreatedAt(questionId).stream()
+            .map(a->new AnswerInfo(a,answerVotes.countByAnswerId(a.getId()),answerVotes.findByAnswerIdAndVoterId(a.getId(),me.getId()).isPresent(),Objects.equals(q.getAcceptedAnswerId(),a.getId())))
+            .sorted(Comparator.comparing(AnswerInfo::accepted).reversed().thenComparing(AnswerInfo::votes,Comparator.reverseOrder()).thenComparing(i->i.answer().getCreatedAt()))
             .toList();
-
-        List<FaqTrendingTerm> terms=byCategory.entrySet().stream()
-            .map(e->{
-                var items=e.getValue();
-                long qCount=items.size();
-                long totalLikes=items.stream().mapToLong(FaqForumSuggestion::likes).sum();
-                long totalAns=items.stream().mapToLong(FaqForumSuggestion::answerCount).sum();
-                long score=items.stream().mapToLong(FaqForumSuggestion::trendScore).sum();
-                var topItem=items.stream().max(Comparator.comparingLong(FaqForumSuggestion::trendScore)).orElse(items.get(0));
-                return new FaqTrendingTerm(
-                    e.getKey(),
-                    topItem.searchKeyword(),
-                    e.getKey(),
-                    mapForumToFaqCategory(e.getKey()),
-                    qCount,totalLikes,totalAns,score
-                );
-            })
-            .sorted(Comparator.comparingLong(FaqTrendingTerm::trendScore).reversed()
-                .thenComparingLong(FaqTrendingTerm::questionCount).reversed())
-            .limit(6)
-            .toList();
-
-        return new FaqSuggestionsData(terms,topTopics);
     }
 
-    public Review createReview(String email,Long mentorshipId,int rating,String comment){var actor=user(email);var m=mentorships.findById(mentorshipId).orElseThrow(()->new IllegalArgumentException("Vínculo não encontrado"));if(actor.getRole()!=Role.AFILHADO||!Objects.equals(m.getGodchild().getId(),actor.getId()))throw new IllegalArgumentException("Somente o afilhado do vínculo pode avaliar");if(reviews.existsByMentorshipId(mentorshipId))throw new IllegalArgumentException("Este vínculo já foi avaliado");return reviews.save(new Review(m,actor,rating,comment));}
-    public Map<String,Long> indicators(){return Map.of("afilhados",users.countByRole(Role.AFILHADO),"padrinhos",users.countByRole(Role.PADRINHO),"vinculosAtivos",mentorships.countByStatus(MentorshipStatus.ATIVO),"aguardandoMatch",mentorships.countByStatus(MentorshipStatus.PENDENTE),"perguntas",questions.count());}
+    public Answer createAnswer(String email,Long questionId,String content){
+        return answers.save(new Answer(visibleQuestion(questionId),user(email),content.trim()));
+    }
+
+    /** RN11 - um voto por usuário; clicar de novo remove o voto; não é possível votar no próprio conteúdo. */
+    public QuestionSummary toggleQuestionVote(String email,Long questionId){
+        var me=user(email);
+        var q=visibleQuestion(questionId);
+        if(Objects.equals(q.getAuthor().getId(),me.getId()))throw new IllegalArgumentException("Você não pode votar na sua própria pergunta");
+        questionVotes.findByQuestionIdAndVoterId(q.getId(),me.getId()).ifPresentOrElse(questionVotes::delete,()->questionVotes.save(new QuestionVote(q,me)));
+        return summary(q,me);
+    }
+
+    public AnswerInfo toggleAnswerVote(String email,Long answerId){
+        var me=user(email);
+        var a=answers.findById(answerId).filter(Answer::isVisible).orElseThrow(()->new IllegalArgumentException("Resposta não encontrada"));
+        if(Objects.equals(a.getAuthor().getId(),me.getId()))throw new IllegalArgumentException("Você não pode votar na sua própria resposta");
+        answerVotes.findByAnswerIdAndVoterId(a.getId(),me.getId()).ifPresentOrElse(answerVotes::delete,()->answerVotes.save(new AnswerVote(a,me)));
+        return new AnswerInfo(a,answerVotes.countByAnswerId(a.getId()),answerVotes.findByAnswerIdAndVoterId(a.getId(),me.getId()).isPresent(),Objects.equals(a.getQuestion().getAcceptedAnswerId(),a.getId()));
+    }
+
+    /** RN12 - somente o autor da pergunta aceita uma resposta; clicar de novo desfaz o aceite. */
+    public QuestionSummary acceptAnswer(String email,Long questionId,Long answerId){
+        var me=user(email);
+        var q=visibleQuestion(questionId);
+        if(!Objects.equals(q.getAuthor().getId(),me.getId()))throw new IllegalArgumentException("Somente o autor da pergunta pode aceitar uma resposta");
+        var a=answers.findById(answerId).filter(x->x.isVisible()&&Objects.equals(x.getQuestion().getId(),q.getId())).orElseThrow(()->new IllegalArgumentException("Resposta não encontrada nesta pergunta"));
+        q.setAcceptedAnswerId(Objects.equals(q.getAcceptedAnswerId(),a.getId())?null:a.getId());
+        questions.save(q);
+        return summary(q,me);
+    }
+
+    private QuestionSummary summary(Question q,UserAccount me){
+        return new QuestionSummary(q,questionVotes.countByQuestionId(q.getId()),answers.countByQuestionIdAndVisibleTrue(q.getId()),
+            questionVotes.findByQuestionIdAndVoterId(q.getId(),me.getId()).isPresent());
+    }
+
+    private Question visibleQuestion(Long id){return questions.findById(id).filter(Question::isVisible).orElseThrow(()->new IllegalArgumentException("Pergunta não encontrada"));}
+
+    // ---------------------------------------------------------------- FAQ (conteúdo oficial)
+
+    public List<FaqItem> faq(){return faq.findByVisibleTrueOrderByCategoryAscIdAsc();}
+
+    public FaqItem createFaq(String email,String question,String answer,String category){
+        requireAdmin(email);
+        validateFaq(question,answer,category);
+        return faq.save(new FaqItem(question.trim(),answer.trim(),category));
+    }
+
+    public FaqItem updateFaq(String email,Long id,String question,String answer,String category){
+        requireAdmin(email);
+        validateFaq(question,answer,category);
+        var item=faq.findById(id).filter(FaqItem::isVisible).orElseThrow(()->new IllegalArgumentException("Item da FAQ não encontrado"));
+        item.update(question.trim(),answer.trim(),category);
+        return faq.save(item);
+    }
+
+    public void deleteFaq(String email,Long id){
+        requireAdmin(email);
+        var item=faq.findById(id).orElseThrow(()->new IllegalArgumentException("Item da FAQ não encontrado"));
+        item.hide();
+        faq.save(item);
+    }
+
+    /** RN13 - respostas da FAQ são curtas (até 400 caracteres); detalhes vão para o fórum. */
+    private void validateFaq(String question,String answer,String category){
+        if(!FAQ_CATEGORIES.contains(category))throw new IllegalArgumentException("Categoria inválida");
+        if(question==null||question.isBlank()||question.length()>120)throw new IllegalArgumentException("A pergunta deve ter entre 1 e 120 caracteres");
+        if(answer==null||answer.isBlank()||answer.length()>400)throw new IllegalArgumentException("A resposta deve ter entre 1 e 400 caracteres");
+    }
+
+    // ---------------------------------------------------------------- Avaliação e administração
+
+    /** RN14 - o afilhado avalia uma única vez, depois de ao menos um encontro realizado. */
+    public Review createReview(String email,Long mentorshipId,int rating,String comment){
+        var actor=user(email);
+        var m=mentorship(mentorshipId);
+        if(!m.isGodchild(actor))throw new IllegalArgumentException("Somente o afilhado do apadrinhamento pode avaliar");
+        if(meetingsOf(m).stream().noneMatch(me->me.getStatus()==MeetingStatus.CONCLUIDO))throw new IllegalArgumentException("A avaliação fica disponível depois do primeiro encontro realizado");
+        if(reviews.existsByMentorshipId(mentorshipId))throw new IllegalArgumentException("Você já avaliou este apadrinhamento");
+        return reviews.save(new Review(m,actor,rating,comment));
+    }
+
+    public Map<String,Long> indicators(){
+        long unanswered=questions.findByVisibleTrueOrderByCreatedAtDesc().stream().filter(q->answers.countByQuestionIdAndVisibleTrue(q.getId())==0).count();
+        var map=new LinkedHashMap<String,Long>();
+        map.put("afilhados",users.countByRole(Role.AFILHADO));
+        map.put("padrinhos",users.countByRole(Role.PADRINHO));
+        map.put("apadrinhamentosAtivos",mentorships.countByStatus(MentorshipStatus.ATIVO));
+        map.put("pedidosPendentes",mentorships.countByStatus(MentorshipStatus.PENDENTE));
+        map.put("perguntasSemResposta",unanswered);
+        return map;
+    }
+
     public List<Mentorship> pending(){return mentorships.findByStatusOrderByRequestedAtAsc(MentorshipStatus.PENDENTE);}
-    private void ensureParticipant(UserAccount user,Mentorship m){if(user.getRole()!=Role.ADMIN&&!Objects.equals(m.getMentor().getId(),user.getId())&&!Objects.equals(m.getGodchild().getId(),user.getId()))throw new IllegalArgumentException("Você não participa deste vínculo");}
 
-    // Ajuste automático da disponibilidade do padrinho ao aceitar solicitação de encontro
-    private record AvailabilitySlot(String day,int startMin,Integer endMin){}
-    private static final Pattern HUMAN_SLOT_PATTERN=Pattern.compile("^([\\p{L}-]+)\\s+(\\d{1,2}:\\d{2})(?:\\s*(?:às|-|a)\\s*(\\d{1,2}:\\d{2}))?$",Pattern.CASE_INSENSITIVE);
+    // ---------------------------------------------------------------- Auxiliares
 
-    private void adjustMentorAvailabilityForMeeting(UserAccount mentor,LocalDateTime startsAt,int durationMinutes){
-        if(mentor==null||startsAt==null)return;
-        List<AvailabilitySlot> current=parseAvailabilitySlots(mentor);
-        if(current.isEmpty())return;
-        DayOfWeek meetingDay=startsAt.getDayOfWeek();
-        int meetStartMin=startsAt.getHour()*60+startsAt.getMinute();
-        int dur=durationMinutes>0?durationMinutes:45;
-        int meetEndMin=Math.min(24*60,meetStartMin+dur);
+    private Mentorship mentorship(Long id){return mentorships.findById(id).orElseThrow(()->new IllegalArgumentException("Apadrinhamento não encontrado"));}
+    private Meeting meeting(Long id){return meetings.findById(id).orElseThrow(()->new IllegalArgumentException("Encontro não encontrado"));}
+    private List<Meeting> meetingsOf(Mentorship m){return meetings.findForUser(m.getGodchild().getId()).stream().filter(me->Objects.equals(me.getMentorship().getId(),m.getId())).toList();}
+    private void ensureParticipant(UserAccount u,Mentorship m){if(!m.isParticipant(u))throw new IllegalArgumentException("Você não participa deste apadrinhamento");}
+    private void requireStatus(Mentorship m,MentorshipStatus expected,String message){if(m.getStatus()!=expected)throw new IllegalArgumentException(message);}
+    private void requireMeetingStatus(Meeting m,MeetingStatus expected,String message){if(m.getStatus()!=expected)throw new IllegalArgumentException(message);}
+    private void requireAdmin(String email){if(user(email).getRole()!=Role.ADMIN)throw new IllegalArgumentException("Somente a administração pode alterar a FAQ");}
 
-        List<AvailabilitySlot> updated=new ArrayList<>();
-        boolean changed=false;
-        for(AvailabilitySlot slot:current){
-            DayOfWeek slotDay=parseDayOfWeek(slot.day());
-            if(slotDay!=meetingDay){
-                updated.add(slot);
-                continue;
-            }
-            String canonicalDay=canonicalDayName(slotDay);
-            if(slot.endMin()==null){
-                if(slot.startMin()>=meetStartMin&&slot.startMin()<meetEndMin){
-                    changed=true;
-                }else{
-                    updated.add(slot);
-                }
-                continue;
-            }
-            int sStart=slot.startMin();
-            int sEnd=slot.endMin();
-            if(sStart<meetEndMin&&meetStartMin<sEnd){
-                changed=true;
-                if(meetStartMin-sStart>=15){
-                    updated.add(new AvailabilitySlot(canonicalDay,sStart,meetStartMin));
-                }
-                if(sEnd-meetEndMin>=15){
-                    updated.add(new AvailabilitySlot(canonicalDay,meetEndMin,sEnd));
-                }
-            }else{
-                updated.add(slot);
-            }
-        }
-        if(changed){
-            mentor.setAvailabilitySlots(serializeAvailabilitySlots(updated));
-            mentor.setAvailability(formatAvailabilityHuman(updated));
-            users.save(mentor);
-        }
+    private static List<String> splitCsv(String raw){
+        if(raw==null||raw.isBlank())return List.of();
+        return Arrays.stream(raw.split(",")).map(String::trim).filter(s->!s.isEmpty()).toList();
+    }
+    private static String joinCsv(List<String> current,List<String> added){
+        var set=new LinkedHashSet<>(current);
+        if(added!=null)added.stream().filter(Objects::nonNull).map(String::trim).filter(s->!s.isEmpty()).forEach(set::add);
+        return set.stream().collect(Collectors.joining(","));
     }
 
-    private List<AvailabilitySlot> parseAvailabilitySlots(UserAccount user){
-        List<AvailabilitySlot> list=new ArrayList<>();
-        String rawSlots=user.getAvailabilitySlots();
-        if(rawSlots!=null&&!rawSlots.isBlank()){
-            for(String item:rawSlots.split(";")){
-                String trimmed=item.trim();
-                if(trimmed.isEmpty())continue;
-                String[] parts=trimmed.split("\\|",-1);
-                if(parts.length>=2){
-                    String day=parts[0].trim();
-                    Integer start=parseTimeMinutes(parts[1].trim());
-                    Integer end=parts.length>=3?parseTimeMinutes(parts[2].trim()):null;
-                    if(!day.isEmpty()&&start!=null){
-                        list.add(new AvailabilitySlot(day,start,end));
-                    }
-                }
-            }
-            return list;
-        }
-        String rawText=user.getAvailability();
-        if(rawText!=null&&!rawText.isBlank()){
-            for(String part:rawText.split("[,;]+")){
-                var m=HUMAN_SLOT_PATTERN.matcher(part.trim());
-                if(m.matches()){
-                    String day=m.group(1).trim();
-                    Integer start=parseTimeMinutes(m.group(2));
-                    Integer end=m.group(3)!=null?parseTimeMinutes(m.group(3)):null;
-                    if(start!=null)list.add(new AvailabilitySlot(day,start,end));
-                }
-            }
-        }
-        return list;
-    }
+    // ---------------------------------------------------------------- Projeções de leitura
 
-    private Integer parseTimeMinutes(String hhmm){
-        if(hhmm==null||hhmm.isBlank())return null;
-        String[] p=hhmm.trim().split(":");
-        if(p.length!=2)return null;
-        try{
-            int h=Integer.parseInt(p[0]);
-            int m=Integer.parseInt(p[1]);
-            if(h<0||h>23||m<0||m>59)return null;
-            return h*60+m;
-        }catch(NumberFormatException e){
-            return null;
-        }
-    }
-
-    private String formatMinutes(int minutes){
-        int clamped=Math.max(0,Math.min(24*60-1,minutes));
-        return String.format("%02d:%02d",clamped/60,clamped%60);
-    }
-
-    private String serializeAvailabilitySlots(List<AvailabilitySlot> slots){
-        return slots.stream()
-            .map(s->s.day()+"|"+formatMinutes(s.startMin())+"|"+(s.endMin()!=null?formatMinutes(s.endMin()):""))
-            .collect(Collectors.joining(";"));
-    }
-
-    private String formatAvailabilityHuman(List<AvailabilitySlot> slots){
-        return slots.stream()
-            .map(s->s.endMin()!=null?s.day()+" "+formatMinutes(s.startMin())+" às "+formatMinutes(s.endMin()):s.day()+" às "+formatMinutes(s.startMin()))
-            .collect(Collectors.joining(", "));
-    }
-
-    private DayOfWeek parseDayOfWeek(String raw){
-        if(raw==null)return null;
-        String n=normalizeText(raw);
-        if(n.startsWith("segunda"))return DayOfWeek.MONDAY;
-        if(n.startsWith("terca"))return DayOfWeek.TUESDAY;
-        if(n.startsWith("quarta"))return DayOfWeek.WEDNESDAY;
-        if(n.startsWith("quinta"))return DayOfWeek.THURSDAY;
-        if(n.startsWith("sexta"))return DayOfWeek.FRIDAY;
-        if(n.startsWith("sabado"))return DayOfWeek.SATURDAY;
-        if(n.startsWith("domingo"))return DayOfWeek.SUNDAY;
-        return null;
-    }
-
-    private String canonicalDayName(DayOfWeek day){
-        return switch(day){
-            case MONDAY->"Segunda-feira";
-            case TUESDAY->"Terça-feira";
-            case WEDNESDAY->"Quarta-feira";
-            case THURSDAY->"Quinta-feira";
-            case FRIDAY->"Sexta-feira";
-            case SATURDAY->"Sábado";
-            case SUNDAY->"Domingo";
-        };
-    }
-
-    private String mapForumToFaqCategory(String forumCategory){
-        String n=normalizeText(forumCategory);
-        if(n.contains("logica")||n.contains("programacao"))return "Estudos e programação";
-        if(n.contains("estagio")||n.contains("carreira"))return "Estágio e carreira";
-        if(n.contains("rotina")||n.contains("professor")||n.contains("prova"))return "Rotina acadêmica";
-        if(n.contains("campus"))return "Vida no campus";
-        if(n.contains("organizacao"))return "Organização";
-        return "Sobre o apadrinhamento";
-    }
-
-    private static final Set<String> STOP_WORDS=Set.of(
-        "como","para","com","das","dos","que","uma","sobre","quais","onde","qual","quando","porque",
-        "por","nos","nas","pelo","pela","pelos","pelas","mais","menos","muito","muita","entre",
-        "isso","essa","esse","este","esta","voce","voces","algum","alguem","funcionam","funciona",
-        "comecar","conseguir","dicas","primeiro","primeira","disciplinas","disciplina","curso","ads","ifpe"
-    );
-
-    private String extractFaqSearchKeyword(Question q,List<Tip> visibleTips){
-        String combinedTips=normalizeText(visibleTips.stream().map(t->t.getTitle()+" "+t.getContent()+" "+t.getCategory()).collect(Collectors.joining(" ")));
-        List<String> candidates=new ArrayList<>();
-        String titleContent=q.getTitle()+" "+q.getContent()+" "+q.getCategory();
-        for(String rawToken:titleContent.split("[^\\p{L}0-9-]+")){
-            String token=rawToken.trim();
-            String norm=normalizeText(token);
-            if(norm.length()>=4&&!STOP_WORDS.contains(norm)){
-                candidates.add(token);
-            }
-        }
-        for(String candidate:candidates){
-            if(combinedTips.contains(normalizeText(candidate))){
-                return candidate;
-            }
-        }
-        String catNorm=normalizeText(q.getCategory());
-        if(catNorm.contains("logica"))return "programação";
-        if(catNorm.contains("estagio"))return "estágio";
-        if(catNorm.contains("rotina"))return "Q-Acadêmico";
-        if(catNorm.contains("campus"))return "laboratórios";
-        if(catNorm.contains("organizacao"))return "rotina";
-        return candidates.isEmpty()?q.getCategory():candidates.get(0);
-    }
-
-    private String normalizeText(String raw){
-        if(raw==null)return "";
-        return Normalizer.normalize(raw,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).trim();
-    }
-
-    private String truncateText(String raw,int maxLen){
-        if(raw==null)return "";
-        String clean=raw.trim().replaceAll("\\s+"," ");
-        if(clean.length()<=maxLen)return clean;
-        return clean.substring(0,Math.max(0,maxLen-1)).trim()+"…";
-    }
-
-    public record ChatContactInfo(
-        Long mentorshipId,
-        UserAccount contact,
-        MentorshipStatus mentorshipStatus,
-        boolean chatUnlocked,
-        String lastMessage,
-        Instant lastMessageAt,
-        String lastMessageSenderName,
-        long messageCount,
-        LocalDateTime nextMeetingAt,
-        Instant requestedAt
-    ){}
-
-    public record FaqTrendingTerm(
-        String label,
-        String searchKeyword,
-        String forumCategory,
-        String suggestedFaqCategory,
-        long questionCount,
-        long totalLikes,
-        long totalAnswers,
-        long trendScore
-    ){}
-
-    public record FaqForumSuggestion(
-        Long questionId,
-        String title,
-        String excerpt,
-        String forumCategory,
-        String suggestedFaqCategory,
-        String searchKeyword,
-        int likes,
-        long answerCount,
-        long trendScore,
-        String topAnswerPreview,
-        String topAnswerAuthorName,
-        boolean alreadyInFaq
-    ){}
-
-    public record FaqSuggestionsData(
-        List<FaqTrendingTerm> trendingTerms,
-        List<FaqForumSuggestion> trendingTopics
-    ){}
+    public record MentorInfo(UserAccount mentor,long activeGodchildren,int capacity){}
+    public record QuestionSummary(Question question,long votes,long answerCount,boolean votedByMe){}
+    public record AnswerInfo(Answer answer,long votes,boolean votedByMe,boolean accepted){}
+    public record ChatContactInfo(Long mentorshipId,UserAccount contact,MentorshipStatus mentorshipStatus,boolean canSend,
+                                  String lastMessage,Instant lastMessageAt,String lastMessageSenderName,LocalDateTime nextMeetingAt,Instant sortKey){}
 }
