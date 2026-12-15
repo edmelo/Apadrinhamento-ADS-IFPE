@@ -19,6 +19,8 @@ implementação da equipe, consulte o
 * **Integrante 5**: Matheus Tenório de Farias - Desenvolvedor Front-end & QA (Interface UI/UX, Testes e Documentação)
 
 ---
+### Apresentação / Slides:
+https://docs.google.com/presentation/d/1x2ZvJ8Bg0C2Y0XN5LHTZlotfPUzpcPEyzqUNAv84F4Y/edit?usp=sharing
 
 ## Funcionalidades implementadas
 
